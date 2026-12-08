@@ -413,3 +413,31 @@ test('ToolkitCapabilities inventories every frozen capability with stable clone-
         'caller mutation'
     )
 })
+
+test('project progress carries bounded document counts through the worker response contract', async () => {
+    const { WorkerResponseData } =
+        await import('../src/core/worker/WorkerResponseData.mjs')
+    const row = {
+        stage: 'project',
+        detail: 'board',
+        completed: 0,
+        total: 1,
+        document: { phase: 'records', completed: 9, total: 70 }
+    }
+    assert.deepEqual(WorkerResponseData.progress(row, null), row)
+    assert.throws(() =>
+        WorkerResponseData.progress(
+            {
+                ...row,
+                document: { phase: 'records', completed: 80, total: 70 }
+            },
+            null
+        )
+    )
+    assert.throws(() =>
+        WorkerResponseData.progress(
+            { ...row, document: { phase: 'records', additional: true } },
+            null
+        )
+    )
+})

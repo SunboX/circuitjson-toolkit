@@ -53,6 +53,36 @@ export class ToolkitProgress {
         if (fields.message != null && String(fields.message)) {
             result.message = String(fields.message)
         }
+        if (fields.document !== undefined) {
+            const doc = fields.document
+            if (
+                stage !== 'project' ||
+                typeof doc?.phase !== 'string' ||
+                !doc.phase ||
+                doc.phase.length > 128
+            ) {
+                throw ToolkitProgress.#error(
+                    'ERR_PROGRESS_STAGE',
+                    'Invalid document progress phase.'
+                )
+            }
+            const document = { phase: doc.phase }
+            for (const key of ['completed', 'total']) {
+                if (doc[key] === undefined) continue
+                if (!Number.isSafeInteger(doc[key]) || doc[key] < 0)
+                    throw ToolkitProgress.#error(
+                        'ERR_PROGRESS_COUNT',
+                        'Invalid document progress count.'
+                    )
+                document[key] = doc[key]
+            }
+            if (document.completed > document.total)
+                throw ToolkitProgress.#error(
+                    'ERR_PROGRESS_COUNT',
+                    'Document progress exceeds its total.'
+                )
+            result.document = document
+        }
         return result
     }
 
