@@ -31,7 +31,7 @@ export class CircuitJsonSchematicSheetSymbolSvgRenderer {
     }
 
     /**
-     * Renders one child-sheet box and label.
+     * Renders one child-sheet box and its generated name label.
      * @param {object} symbol Sheet-symbol row.
      * @returns {string} SVG markup or an empty string.
      */
@@ -63,13 +63,30 @@ export class CircuitJsonSchematicSheetSymbolSvgRenderer {
             CircuitJsonSchematicSheetSymbolSvgRenderer.#number(size.height) +
             '"' +
             CircuitJsonSchematicSvgPrimitiveAttributes.attributes(symbol) +
-            '></rect><text class="schematic-sheet-symbol__label" x="' +
+            '></rect>' +
+            CircuitJsonSchematicSheetSymbolSvgRenderer.#label(symbol, center) +
+            '</g>'
+        )
+    }
+
+    /**
+     * Renders the name label that stands in for a name the document does not
+     * draw. A symbol with `show_label: false` presents its name through its
+     * own rows, or hides it, so it gets no generated label.
+     * @param {object} symbol Sheet-symbol row.
+     * @param {{ x: number, y: number }} center Symbol center.
+     * @returns {string} SVG text markup or an empty string.
+     */
+    static #label(symbol, center) {
+        if (symbol.show_label === false) return ''
+        return (
+            '<text class="schematic-sheet-symbol__label" x="' +
             CircuitJsonSchematicSheetSymbolSvgRenderer.#number(center.x) +
             '" y="' +
             CircuitJsonSchematicSheetSymbolSvgRenderer.#number(center.y) +
             '" text-anchor="middle" dominant-baseline="central">' +
             SafeXmlText.escapeText(symbol.name || '') +
-            '</text></g>'
+            '</text>'
         )
     }
 

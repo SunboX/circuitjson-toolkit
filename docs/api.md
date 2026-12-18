@@ -499,11 +499,13 @@ the same option names across toolkits. Canonical `schematic_image` rows resolve
 their exact `asset_id` from `document.assets`; full asset mode renders the
 payload, while metadata-only or unresolved assets are omitted without a
 placeholder. `schematic_sheet_symbol` renders a hierarchical child box and is
-never treated as a selectable `schematic_sheet` page. Since 1.1.2, every
-primitive emits explicit SVG fill paint: open arcs, polylines, and shapes use
-`fill="none"`; filled primitives keep valid authored paint or fall back to
-`var(--schematic-fill-color, #f1d8bd)`. Generic component and symbol bodies use
-the same fill variable plus
+never treated as a selectable `schematic_sheet` page. Its `name` is drawn as a
+generated label in the center of the box unless the row sets
+`show_label: false`, which marks a name that the document draws through its
+own rows or hides. Since 1.1.2, every primitive emits explicit SVG fill paint:
+open arcs, polylines, and shapes use `fill="none"`; filled primitives keep
+valid authored paint or fall back to `var(--schematic-fill-color, #f1d8bd)`.
+Generic component and symbol bodies use the same fill variable plus
 `var(--schematic-default-ink-color, #008aa3)` for their stroke.
 
 ### `BomTableRenderer.render(document, options?)`

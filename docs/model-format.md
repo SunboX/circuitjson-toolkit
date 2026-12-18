@@ -191,6 +191,19 @@ Hierarchical child boxes use `schematic_sheet_symbol` with
 `schematic_port` rows reference `schematic_sheet_symbol_id`.
 `schematic_sheet` remains reserved for actual selectable document pages.
 
+`name` carries no position, so renderers generate one name label in the center
+of the box. The optional boolean `show_label` controls that generated label,
+with the same meaning it has on `schematic_component`:
+
+- Absent or `true`: the renderer generates the centered name label.
+- `false`: the renderer generates no label. A producer sets it when the
+  document presents the name through its own rows, for example positioned
+  `schematic_text` rows for the sheet name and file name, or when the source
+  hides the name.
+
+`name` and `source_file_name` stay available as data in both cases. Renderers
+decide from this field alone and never compare `name` with text rows.
+
 Diagnostics have exact `code`, `severity`, `message`, `source`, `location`, and
 `details` fields. Severity is `info`, `warning`, or `error`.
 

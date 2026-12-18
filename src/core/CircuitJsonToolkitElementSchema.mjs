@@ -169,7 +169,8 @@ export class CircuitJsonToolkitElementSchema {
                 return false
             }
         }
-        for (const field of ['is_dashed', 'is_filled']) {
+        // `show_label` tells renderers whether to generate the name label.
+        for (const field of ['is_dashed', 'is_filled', 'show_label']) {
             if (
                 value[field] !== undefined &&
                 typeof value[field] !== 'boolean'
