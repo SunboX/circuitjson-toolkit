@@ -1,6 +1,10 @@
 import { CircuitJsonUnits } from '../core/CircuitJsonUnits.mjs'
 import { CircuitJsonSchematicSvgArcPath } from './CircuitJsonSchematicSvgArcPath.mjs'
 import { CircuitJsonSchematicSvgPortMetadata } from './CircuitJsonSchematicSvgPortMetadata.mjs'
+import { SchematicAnnotationLayout } from './SchematicAnnotationLayout.mjs'
+import { SchematicComponentPresentation } from './SchematicComponentPresentation.mjs'
+import { SchematicDrawingScale } from './SchematicDrawingScale.mjs'
+import { SchematicPortLabelLayout } from './SchematicPortLabelLayout.mjs'
 import { SchematicTableGeometry } from './SchematicTableGeometry.mjs'
 import { SchematicTextBounds } from './SchematicTextBounds.mjs'
 
@@ -32,11 +36,10 @@ export class SchematicGeometryBounds {
     /**
      * Resolves explicit sheet dimensions or selected content extents.
      * @param {{ elements?: object[], elementsByType: Map<string, object[]> }} index Selected schematic index.
-     * @param {Map<string, object> | null} [preparedSourcePorts] Shared source-port lookup.
-     * @param {WeakMap<object, string> | null} [portHintCache] Render-scoped hint cache.
+     * @param {{ sourcePorts?: Map<string, object>, portHintCache?: WeakMap<object, string>, scale?: Record<string, any>, presentation?: SchematicComponentPresentation }} [shared] Values the drawing already resolved.
      * @returns {{ minX: number, minY: number, maxX: number, maxY: number, width: number, height: number }} Bounds.
      */
-    static resolve(index, preparedSourcePorts = null, portHintCache = null) {
+    static resolve(index, shared = {}) {
         const sheet = (index.elementsByType.get('schematic_sheet') || [])[0]
         const width = CircuitJsonUnits.optionalLength(sheet?.width)
         const height = CircuitJsonUnits.optionalLength(sheet?.height)
@@ -58,10 +61,12 @@ export class SchematicGeometryBounds {
             maxY: -Infinity
         }
         const sourcePorts =
-            preparedSourcePorts ||
+            shared.sourcePorts ||
             CircuitJsonSchematicSvgPortMetadata.sourcePorts(
                 index.elementsByType.get('source_port') || []
             )
+        const presentation =
+            shared.presentation || new SchematicComponentPresentation(index)
         const sourceNames = new Map(
             (index.elementsByType.get('source_component') || []).map(
                 (element) => [
@@ -70,21 +75,23 @@ export class SchematicGeometryBounds {
                 ]
             )
         )
-        const generatedLabels = SchematicGeometryBounds.#generatedLabels(
-            index,
-            sourceNames
-        )
-        const tables = SchematicTableGeometry.models(index)
+        const drawing = {
+            sourcePorts,
+            portHintCache: shared.portHintCache || null,
+            scale:
+                shared.scale ||
+                SchematicDrawingScale.resolve(index, sourcePorts),
+            presentation,
+            generatedLabels: SchematicGeometryBounds.#generatedLabels(
+                index,
+                sourceNames,
+                presentation
+            ),
+            tables: SchematicTableGeometry.models(index)
+        }
         for (const element of index.elements || []) {
             if (!String(element.type || '').startsWith('schematic_')) continue
-            SchematicGeometryBounds.#includeElement(
-                bounds,
-                element,
-                sourcePorts,
-                generatedLabels,
-                tables,
-                portHintCache
-            )
+            SchematicGeometryBounds.#includeElement(bounds, element, drawing)
         }
         if (!Number.isFinite(bounds.minX)) {
             return {
@@ -103,20 +110,11 @@ export class SchematicGeometryBounds {
      * Adds every standard geometry field from one schematic element.
      * @param {Record<string, number>} bounds Mutable bounds.
      * @param {object} element CircuitJSON element.
-     * @param {Map<string, object>} sourcePorts Source-port lookup.
-     * @param {WeakMap<object, string>} generatedLabels Generated label lookup.
-     * @param {Map<string, object>} tables Table-model lookup.
-     * @param {WeakMap<object, string> | null} portHintCache Render-scoped hint cache.
+     * @param {Record<string, any>} drawing Shared drawing lookups.
      * @returns {void}
      */
-    static #includeElement(
-        bounds,
-        element,
-        sourcePorts,
-        generatedLabels,
-        tables,
-        portHintCache
-    ) {
+    static #includeElement(bounds, element, drawing) {
+        const { tables } = drawing
         const geometry = {
             minX: Infinity,
             minY: Infinity,
@@ -197,7 +195,10 @@ export class SchematicGeometryBounds {
                 y: center.y + visibleRadius
             })
         }
-        const visibleRadius = SchematicGeometryBounds.#visibleRadius(element)
+        const visibleRadius = SchematicGeometryBounds.#visibleRadius(
+            element,
+            drawing.scale
+        )
         if (center && visibleRadius !== null) {
             SchematicGeometryBounds.#include(geometry, {
                 x: center.x - visibleRadius,
@@ -274,14 +275,7 @@ export class SchematicGeometryBounds {
                 y: geometry.maxY + margin
             })
         }
-        SchematicGeometryBounds.#includeVisibleText(
-            bounds,
-            element,
-            sourcePorts,
-            generatedLabels,
-            tables,
-            portHintCache
-        )
+        SchematicGeometryBounds.#includeVisibleText(bounds, element, drawing)
     }
 
     /**
@@ -309,20 +303,23 @@ export class SchematicGeometryBounds {
     }
 
     /**
-     * Returns the visible radius for one fixed-size schematic marker.
+     * Returns the visible radius for one schematic marker.
      * @param {object} element CircuitJSON element.
+     * @param {Record<string, any>} scale Drawing scale.
      * @returns {number | null} Marker radius.
      */
-    static #visibleRadius(element) {
-        if (element.type === 'schematic_port') return 0.35
-        if (element.type === 'schematic_voltage_probe') return 0.45
+    static #visibleRadius(element, scale) {
+        if (element.type === 'schematic_port') return scale.terminalRadius
+        if (element.type === 'schematic_voltage_probe') return scale.probeRadius
         if (
             element.type === 'schematic_debug_object' &&
             element.shape === 'point'
         ) {
-            return 0.25
+            return scale.debugPointRadius
         }
-        return SchematicGeometryBounds.#isDiagnostic(element) ? 0.45 : null
+        return SchematicGeometryBounds.#isDiagnostic(element)
+            ? scale.diagnosticRadius
+            : null
     }
 
     /**
@@ -356,24 +353,17 @@ export class SchematicGeometryBounds {
      * Includes visible standard text, port, probe, and debug labels.
      * @param {Record<string, number>} bounds Mutable bounds.
      * @param {object} element CircuitJSON element.
-     * @param {Map<string, object>} sourcePorts Source-port lookup.
-     * @param {WeakMap<object, string>} generatedLabels Generated label lookup.
-     * @param {Map<string, object>} tables Table-model lookup.
-     * @param {WeakMap<object, string> | null} portHintCache Render-scoped hint cache.
+     * @param {Record<string, any>} drawing Shared drawing lookups.
      * @returns {void}
      */
-    static #includeVisibleText(
-        bounds,
-        element,
-        sourcePorts,
-        generatedLabels,
-        tables,
-        portHintCache
-    ) {
+    static #includeVisibleText(bounds, element, drawing) {
+        const { sourcePorts, generatedLabels, tables, scale } = drawing
         const type = String(element.type || '')
         let point = null
         let text = ''
-        let fontSize = CircuitJsonUnits.optionalLength(element.font_size) ?? 1
+        const fontSize =
+            CircuitJsonUnits.optionalLength(element.font_size) ??
+            scale.labelSize
         let anchor = element.anchor || element.anchor_side || ''
         let rotation = CircuitJsonUnits.angle(
             element.ccw_rotation ?? element.rotation,
@@ -393,9 +383,16 @@ export class SchematicGeometryBounds {
             anchor = 'center'
             rotation = 0
         } else if (type === 'schematic_group') {
-            point = SchematicGeometryBounds.#point(element.center || element)
-            text = String(element.name || element.schematic_group_id || '')
-            anchor = 'center'
+            const center = SchematicGeometryBounds.#point(
+                element.center || element
+            )
+            if (center) {
+                ;({ point, anchor, text } = SchematicAnnotationLayout.group(
+                    element,
+                    center,
+                    scale
+                ))
+            }
             rotation = 0
         } else if (type === 'schematic_table_cell') {
             const table = tables.get(
@@ -415,37 +412,48 @@ export class SchematicGeometryBounds {
             rotation = 0
         } else if (type === 'schematic_port') {
             const center = SchematicGeometryBounds.#point(element.center)
-            if (center) point = { x: center.x + 0.7, y: center.y }
-            const source = sourcePorts.get(String(element.source_port_id || ''))
-            text = CircuitJsonSchematicSvgPortMetadata.label(
+            const source =
+                sourcePorts.get(String(element.source_port_id || '')) || null
+            text = CircuitJsonSchematicSvgPortMetadata.displayLabel(
                 element,
                 source,
-                portHintCache
+                drawing.portHintCache
             )
-            anchor = 'center_left'
-            rotation = 0
+            if (center) {
+                const layout = SchematicPortLabelLayout.resolve(
+                    element,
+                    center,
+                    {
+                        scale,
+                        isNumber:
+                            CircuitJsonSchematicSvgPortMetadata.isPinNumber(
+                                text,
+                                element,
+                                source
+                            ),
+                        body: drawing.presentation.resolve(element, source)
+                    }
+                )
+                point = layout.point
+                anchor = layout.anchor
+                rotation = layout.rotation
+            }
         } else if (type === 'schematic_voltage_probe') {
             const center = SchematicGeometryBounds.#point(
                 element.position || element.center
             )
-            if (center) point = { x: center.x + 0.65, y: center.y }
+            if (center) {
+                ;({ point, anchor } = SchematicAnnotationLayout.probe(
+                    center,
+                    scale
+                ))
+            }
             text = String(element.name || element.label || '')
-            anchor = 'center_left'
             rotation = 0
         } else if (type === 'schematic_debug_object') {
-            point = SchematicGeometryBounds.#point(element.center)
-            if (!point) {
-                const start = SchematicGeometryBounds.#point(element.start)
-                const end = SchematicGeometryBounds.#point(element.end)
-                if (start && end) {
-                    point = {
-                        x: (start.x + end.x) / 2,
-                        y: (start.y + end.y) / 2
-                    }
-                }
-            }
+            const layout = SchematicAnnotationLayout.debug(element, scale)
+            if (layout) ({ point, anchor } = layout)
             text = String(element.label ?? element.message ?? '')
-            anchor = 'center'
             rotation = 0
         }
         if (!point || !text) return
@@ -468,9 +476,10 @@ export class SchematicGeometryBounds {
      * Reproduces generated component and symbol labels in renderer order.
      * @param {{ elementsByType: Map<string, object[]> }} index Element index.
      * @param {Map<string, string>} sourceNames Source-component names.
+     * @param {SchematicComponentPresentation} presentation Component presentation.
      * @returns {WeakMap<object, string>} Element-label lookup.
      */
-    static #generatedLabels(index, sourceNames) {
+    static #generatedLabels(index, sourceNames, presentation) {
         const labels = new WeakMap()
         for (const [type, prefix] of [
             ['schematic_component', 'U'],
@@ -483,7 +492,13 @@ export class SchematicGeometryBounds {
                 elementIndex += 1
             ) {
                 const element = elements[elementIndex]
-                if (element.show_label === false) continue
+                if (
+                    type === 'schematic_component'
+                        ? !presentation.needsLabel(element)
+                        : element.show_label === false
+                ) {
+                    continue
+                }
                 labels.set(
                     element,
                     sourceNames.get(

@@ -5,10 +5,17 @@ import { CircuitJsonSchematicSvgArcPath } from './CircuitJsonSchematicSvgArcPath
 import { CircuitJsonSchematicDebugRenderer } from './CircuitJsonSchematicDebugRenderer.mjs'
 import { CircuitJsonSchematicLineRenderer } from './CircuitJsonSchematicLineRenderer.mjs'
 import { CircuitJsonSchematicImageSvgRenderer } from './CircuitJsonSchematicImageSvgRenderer.mjs'
+import { CircuitJsonSchematicMarkerSvgRenderer } from './CircuitJsonSchematicMarkerSvgRenderer.mjs'
+import { CircuitJsonSchematicPortSvgRenderer } from './CircuitJsonSchematicPortSvgRenderer.mjs'
 import { CircuitJsonSchematicSheetSymbolSvgRenderer } from './CircuitJsonSchematicSheetSymbolSvgRenderer.mjs'
 import { CircuitJsonSchematicSvgPortMetadata } from './CircuitJsonSchematicSvgPortMetadata.mjs'
 import { CircuitJsonSchematicSvgPrimitiveAttributes } from './CircuitJsonSchematicSvgPrimitiveAttributes.mjs'
 import { CircuitJsonSchematicTableSvgRenderer } from './CircuitJsonSchematicTableSvgRenderer.mjs'
+import { CircuitJsonSchematicTextSvgRenderer } from './CircuitJsonSchematicTextSvgRenderer.mjs'
+import { SchematicAnnotationLayout } from './SchematicAnnotationLayout.mjs'
+import { SchematicComponentPresentation } from './SchematicComponentPresentation.mjs'
+import { SchematicDrawingPaint } from './SchematicDrawingPaint.mjs'
+import { SchematicDrawingScale } from './SchematicDrawingScale.mjs'
 import { SchematicGeometryBounds } from './SchematicGeometryBounds.mjs'
 import { SafeXmlText } from './SafeXmlText.mjs'
 import { SchematicTextAnchor } from './SchematicTextAnchor.mjs'
@@ -36,42 +43,73 @@ export class CircuitJsonSchematicSvgRenderer {
             CircuitJsonSchematicSvgRenderer.#all(index, 'source_port')
         )
         const portHintCache = new WeakMap()
+        const scale = prepared
+            ? SchematicDrawingScale.resolve(index, sourcePorts)
+            : SchematicDrawingScale.legacy()
+        const presentation = new SchematicComponentPresentation(index)
         const bounds = prepared
-            ? SchematicGeometryBounds.resolve(index, sourcePorts, portHintCache)
+            ? SchematicGeometryBounds.resolve(index, {
+                  sourcePorts,
+                  portHintCache,
+                  scale,
+                  presentation
+              })
             : SchematicGeometryBounds.legacy(index)
         const viewBox = CircuitJsonSchematicSvgRenderer.#viewBox(bounds)
         return (
             '<svg class="schematic-svg schematic-svg--circuitjson" xmlns="http://www.w3.org/2000/svg" role="img"' +
-            (prepared ? ' font-size="1"' : '') +
+            (prepared
+                ? SchematicDrawingPaint.attributes({
+                      'font-size': scale.labelSize
+                  })
+                : '') +
             ' viewBox="' +
             CircuitJsonSchematicSvgRenderer.#formatViewBox(viewBox) +
             '">' +
-            CircuitJsonSchematicSvgRenderer.#renderSheet(bounds) +
+            (prepared ? SchematicDrawingPaint.authoredPalette(index) : '') +
+            CircuitJsonSchematicSvgRenderer.#renderSheet(bounds, scale) +
             CircuitJsonSchematicImageSvgRenderer.render(
                 CircuitJsonSchematicSvgRenderer.#all(index, 'schematic_image'),
                 options.assets || documentModel?.assets || []
             ) +
-            CircuitJsonSchematicSvgRenderer.#renderComponents(index) +
-            CircuitJsonSchematicSvgRenderer.#renderSymbols(index) +
-            CircuitJsonSchematicSvgRenderer.#renderGroups(index) +
+            CircuitJsonSchematicSvgRenderer.#renderComponents(
+                index,
+                scale,
+                presentation
+            ) +
+            CircuitJsonSchematicSvgRenderer.#renderSymbols(index, scale) +
+            CircuitJsonSchematicSvgRenderer.#renderGroups(index, scale) +
             CircuitJsonSchematicSheetSymbolSvgRenderer.render(
                 CircuitJsonSchematicSvgRenderer.#all(
                     index,
                     'schematic_sheet_symbol'
-                )
+                ),
+                scale
             ) +
-            CircuitJsonSchematicSvgRenderer.#renderLines(index) +
-            CircuitJsonSchematicSvgRenderer.#renderShapes(index) +
-            CircuitJsonSchematicSvgRenderer.#renderPorts(
-                index,
-                sourcePorts,
-                portHintCache
+            CircuitJsonSchematicSvgRenderer.#renderGraphics(index, scale) +
+            CircuitJsonSchematicPortSvgRenderer.render(
+                CircuitJsonSchematicSvgRenderer.#all(index, 'schematic_port'),
+                { scale, sourcePorts, portHintCache, bodies: presentation }
             ) +
-            CircuitJsonSchematicSvgRenderer.#renderTables(index) +
-            CircuitJsonSchematicSvgRenderer.#renderTexts(index) +
-            CircuitJsonSchematicSvgRenderer.#renderProbes(index) +
-            CircuitJsonSchematicSvgRenderer.#renderDebugObjects(index) +
-            CircuitJsonSchematicSvgRenderer.#renderDiagnostics(index) +
+            CircuitJsonSchematicSvgRenderer.#renderTables(index, scale) +
+            CircuitJsonSchematicTextSvgRenderer.render(
+                ['schematic_text', 'schematic_net_label'].flatMap((type) =>
+                    CircuitJsonSchematicSvgRenderer.#all(index, type)
+                ),
+                scale
+            ) +
+            CircuitJsonSchematicMarkerSvgRenderer.renderProbes(
+                CircuitJsonSchematicSvgRenderer.#all(
+                    index,
+                    'schematic_voltage_probe'
+                ),
+                scale
+            ) +
+            CircuitJsonSchematicSvgRenderer.#renderDebugObjects(index, scale) +
+            CircuitJsonSchematicMarkerSvgRenderer.renderDiagnostics(
+                index.elements || [],
+                scale
+            ) +
             '</svg>'
         )
     }
@@ -94,9 +132,10 @@ export class CircuitJsonSchematicSvgRenderer {
     /**
      * Renders the schematic sheet backdrop.
      * @param {object} bounds Sheet bounds.
+     * @param {Record<string, any>} scale Drawing scale.
      * @returns {string}
      */
-    static #renderSheet(bounds) {
+    static #renderSheet(bounds, scale) {
         return (
             '<rect class="sheet-backdrop schematic-sheet" x="' +
             CircuitJsonSchematicSvgRenderer.#formatNumber(bounds.minX) +
@@ -106,12 +145,24 @@ export class CircuitJsonSchematicSvgRenderer {
             CircuitJsonSchematicSvgRenderer.#formatNumber(bounds.width) +
             '" height="' +
             CircuitJsonSchematicSvgRenderer.#formatNumber(bounds.height) +
-            '"></rect>'
+            '"' +
+            CircuitJsonSchematicSvgRenderer.#canonical(scale, {
+                fill: SchematicDrawingPaint.defaults.sheet,
+                stroke: SchematicDrawingPaint.defaults.sheetBorder,
+                'stroke-width': scale.strokeWidth
+            }) +
+            '></rect>'
         )
     }
 
-    /** @param {{ elementsByType: Map<string, object[]> }} index Element index. @returns {string} Schematic component markup. */
-    static #renderComponents(index) {
+    /**
+     * Renders schematic component boxes and their generated labels.
+     * @param {{ elementsByType: Map<string, object[]> }} index Element index.
+     * @param {Record<string, any>} scale Drawing scale.
+     * @param {SchematicComponentPresentation} presentation Component presentation.
+     * @returns {string} Schematic component markup.
+     */
+    static #renderComponents(index, scale, presentation) {
         const sourceNames = CircuitJsonSchematicSvgRenderer.#sourceNames(index)
         const components = CircuitJsonSchematicSvgRenderer.#all(
             index,
@@ -132,16 +183,18 @@ export class CircuitJsonSchematicSvgRenderer {
                 String(component.name || 'U' + (componentIndex + 1))
             const x = center.x - size.width / 2
             const y = center.y - size.height / 2
-            const label =
-                component.show_label === false
-                    ? ''
-                    : '<text class="schematic-component__label" x="' +
-                      CircuitJsonSchematicSvgRenderer.#formatNumber(center.x) +
-                      '" y="' +
-                      CircuitJsonSchematicSvgRenderer.#formatNumber(center.y) +
-                      '" text-anchor="middle" dominant-baseline="central">' +
-                      CircuitJsonSchematicSvgRenderer.#escapeHtml(key) +
-                      '</text>'
+            const hasLabel = scale.canonical
+                ? presentation.needsLabel(component)
+                : component.show_label !== false
+            const label = !hasLabel
+                ? ''
+                : '<text class="schematic-component__label" x="' +
+                  CircuitJsonSchematicSvgRenderer.#formatNumber(center.x) +
+                  '" y="' +
+                  CircuitJsonSchematicSvgRenderer.#formatNumber(center.y) +
+                  '" text-anchor="middle" dominant-baseline="central">' +
+                  CircuitJsonSchematicSvgRenderer.#escapeHtml(key) +
+                  '</text>'
 
             return (
                 '<g class="schematic-component" data-component-key="' +
@@ -151,31 +204,40 @@ export class CircuitJsonSchematicSvgRenderer {
                     component.schematic_component_id || ''
                 ) +
                 '">' +
-                '<rect class="schematic-component__body" fill="var(--schematic-fill-color, #f1d8bd)" stroke="var(--schematic-default-ink-color, #008aa3)" x="' +
-                CircuitJsonSchematicSvgRenderer.#formatNumber(x) +
-                '" y="' +
-                CircuitJsonSchematicSvgRenderer.#formatNumber(y) +
-                '" width="' +
-                CircuitJsonSchematicSvgRenderer.#formatNumber(size.width) +
-                '" height="' +
-                CircuitJsonSchematicSvgRenderer.#formatNumber(size.height) +
-                '"></rect>' +
+                (!scale.canonical || presentation.needsBody(component)
+                    ? '<rect class="schematic-component__body" fill="var(--schematic-fill-color, #f1d8bd)" stroke="var(--schematic-default-ink-color, #008aa3)" x="' +
+                      CircuitJsonSchematicSvgRenderer.#formatNumber(x) +
+                      '" y="' +
+                      CircuitJsonSchematicSvgRenderer.#formatNumber(y) +
+                      '" width="' +
+                      CircuitJsonSchematicSvgRenderer.#formatNumber(
+                          size.width
+                      ) +
+                      '" height="' +
+                      CircuitJsonSchematicSvgRenderer.#formatNumber(
+                          size.height
+                      ) +
+                      '"></rect>'
+                    : '') +
                 label +
                 '</g>'
             )
         })
 
-        return components.length
-            ? '<g class="schematic-components">' + components.join('') + '</g>'
-            : ''
+        return CircuitJsonSchematicSvgRenderer.#labeledGroup(
+            'schematic-components',
+            components,
+            scale
+        )
     }
 
     /**
      * Renders reusable schematic symbol rows.
      * @param {{ elementsByType: Map<string, object[]> }} index Element index.
+     * @param {Record<string, any>} scale Drawing scale.
      * @returns {string}
      */
-    static #renderSymbols(index) {
+    static #renderSymbols(index, scale) {
         const sourceNames = CircuitJsonSchematicSvgRenderer.#sourceNames(index)
         const symbols = CircuitJsonSchematicSvgRenderer.#all(
             index,
@@ -189,9 +251,11 @@ export class CircuitJsonSchematicSvgRenderer {
                 )
             )
             .filter(Boolean)
-        return symbols.length
-            ? '<g class="schematic-symbols">' + symbols.join('') + '</g>'
-            : ''
+        return CircuitJsonSchematicSvgRenderer.#labeledGroup(
+            'schematic-symbols',
+            symbols,
+            scale
+        )
     }
 
     /**
@@ -239,32 +303,37 @@ export class CircuitJsonSchematicSvgRenderer {
     /**
      * Renders schematic grouping bounds.
      * @param {{ elementsByType: Map<string, object[]> }} index Element index.
+     * @param {Record<string, any>} scale Drawing scale.
      * @returns {string}
      */
-    static #renderGroups(index) {
+    static #renderGroups(index, scale) {
         const groups = CircuitJsonSchematicSvgRenderer.#all(
             index,
             'schematic_group'
         )
             .map((element) =>
-                CircuitJsonSchematicSvgRenderer.#groupElement(element)
+                CircuitJsonSchematicSvgRenderer.#groupElement(element, scale)
             )
             .filter(Boolean)
-        return groups.length
-            ? '<g class="schematic-groups">' + groups.join('') + '</g>'
-            : ''
+        return CircuitJsonSchematicSvgRenderer.#labeledGroup(
+            'schematic-groups',
+            groups,
+            scale
+        )
     }
 
     /**
      * Renders one schematic group.
      * @param {object} element Group element.
+     * @param {Record<string, any>} scale Drawing scale.
      * @returns {string}
      */
-    static #groupElement(element) {
+    static #groupElement(element, scale) {
         const rect = CircuitJsonSchematicSvgRenderer.#rectAttributes(element)
         const center = CircuitJsonSchematicSvgRenderer.#center(element)
         if (!rect || !center) return ''
-        const label = String(element.name || element.schematic_group_id || '')
+        const label = SchematicAnnotationLayout.group(element, center, scale)
+        const alignment = SchematicTextAnchor.resolve(label.anchor)
 
         return (
             '<g class="schematic-group" data-schematic-group-id="' +
@@ -273,47 +342,87 @@ export class CircuitJsonSchematicSvgRenderer {
             ) +
             '"><rect class="schematic-group__bounds" ' +
             rect +
-            '></rect><text class="schematic-group__label" x="' +
-            CircuitJsonSchematicSvgRenderer.#formatNumber(center.x) +
-            '" y="' +
-            CircuitJsonSchematicSvgRenderer.#formatNumber(center.y) +
-            '" text-anchor="middle" dominant-baseline="central">' +
-            CircuitJsonSchematicSvgRenderer.#escapeHtml(label) +
-            '</text></g>'
+            CircuitJsonSchematicSvgRenderer.#canonical(scale, {
+                fill: 'none',
+                stroke: SchematicDrawingPaint.defaults.note,
+                'stroke-dasharray':
+                    CircuitJsonSchematicSvgRenderer.#formatNumber(
+                        scale.labelSize * 0.6
+                    )
+            }) +
+            '></rect>' +
+            (label.text || !scale.canonical
+                ? '<text class="schematic-group__label" x="' +
+                  CircuitJsonSchematicSvgRenderer.#formatNumber(label.point.x) +
+                  '" y="' +
+                  CircuitJsonSchematicSvgRenderer.#formatNumber(label.point.y) +
+                  '" text-anchor="' +
+                  alignment.textAnchor +
+                  '" dominant-baseline="' +
+                  alignment.baseline +
+                  '">' +
+                  CircuitJsonSchematicSvgRenderer.#escapeHtml(label.text) +
+                  '</text>'
+                : '') +
+            '</g>'
         )
+    }
+
+    /**
+     * Renders lines, traces, and shapes. Canonical drawings put the shapes
+     * below, so a filled shape never hides the lines drawn on it.
+     * @param {{ elementsByType: Map<string, object[]> }} index Element index.
+     * @param {Record<string, any>} scale Drawing scale.
+     * @returns {string}
+     */
+    static #renderGraphics(index, scale) {
+        const graphics = [
+            CircuitJsonSchematicSvgRenderer.#renderLines(index, scale),
+            CircuitJsonSchematicSvgRenderer.#renderShapes(index, scale)
+        ]
+        return (scale.canonical ? graphics.reverse() : graphics).join('')
     }
 
     /**
      * Renders schematic line and trace elements.
      * @param {{ elementsByType: Map<string, object[]> }} index Element index.
+     * @param {Record<string, any>} scale Drawing scale.
      * @returns {string}
      */
-    static #renderLines(index) {
-        const lines = ['schematic_line', 'schematic_trace']
+    static #renderLines(index, scale) {
+        // Traces carry no paint of their own. Canonical drawings put them
+        // below the lines, so a line on the same path keeps its authored color.
+        const types = scale.canonical
+            ? ['schematic_trace', 'schematic_line']
+            : ['schematic_line', 'schematic_trace']
+        const lines = types
             .flatMap((type) =>
                 CircuitJsonSchematicSvgRenderer.#all(index, type)
             )
             .flatMap((element) =>
-                CircuitJsonSchematicLineRenderer.render(element)
+                CircuitJsonSchematicLineRenderer.render(element, scale)
             )
             .filter(Boolean)
-        return lines.length
-            ? '<g class="schematic-wires">' + lines.join('') + '</g>'
-            : ''
+        return CircuitJsonSchematicSvgRenderer.#strokedGroup(
+            'schematic-wires',
+            lines,
+            scale
+        )
     }
 
     /**
      * Renders schematic rectangle and circle shapes.
      * @param {{ elementsByType: Map<string, object[]> }} index Element index.
+     * @param {Record<string, any>} scale Drawing scale.
      * @returns {string}
      */
-    static #renderShapes(index) {
+    static #renderShapes(index, scale) {
         const rects = ['schematic_rect', 'schematic_box']
             .flatMap((type) =>
                 CircuitJsonSchematicSvgRenderer.#all(index, type)
             )
             .map((element) =>
-                CircuitJsonSchematicSvgRenderer.#rectElement(element)
+                CircuitJsonSchematicSvgRenderer.#rectElement(element, scale)
             )
             .filter(Boolean)
         const circles = CircuitJsonSchematicSvgRenderer.#all(
@@ -321,7 +430,7 @@ export class CircuitJsonSchematicSvgRenderer {
             'schematic_circle'
         )
             .map((element) =>
-                CircuitJsonSchematicSvgRenderer.#circleElement(element)
+                CircuitJsonSchematicSvgRenderer.#circleElement(element, scale)
             )
             .filter(Boolean)
         const arcs = CircuitJsonSchematicSvgRenderer.#all(
@@ -329,7 +438,7 @@ export class CircuitJsonSchematicSvgRenderer {
             'schematic_arc'
         )
             .map((element) =>
-                CircuitJsonSchematicSvgRenderer.#arcElement(element)
+                CircuitJsonSchematicSvgRenderer.#arcElement(element, scale)
             )
             .filter(Boolean)
         const paths = CircuitJsonSchematicSvgRenderer.#all(
@@ -337,21 +446,24 @@ export class CircuitJsonSchematicSvgRenderer {
             'schematic_path'
         )
             .map((element) =>
-                CircuitJsonSchematicSvgRenderer.#pathElement(element)
+                CircuitJsonSchematicSvgRenderer.#pathElement(element, scale)
             )
             .filter(Boolean)
         const markup = [...rects, ...circles, ...arcs, ...paths]
-        return markup.length
-            ? '<g class="schematic-shapes">' + markup.join('') + '</g>'
-            : ''
+        return CircuitJsonSchematicSvgRenderer.#strokedGroup(
+            'schematic-shapes',
+            markup,
+            scale
+        )
     }
 
     /**
      * Renders one schematic rectangle.
      * @param {object} element Rectangle element.
+     * @param {Record<string, any>} scale Drawing scale.
      * @returns {string}
      */
-    static #rectElement(element) {
+    static #rectElement(element, scale) {
         const center = CircuitJsonSchematicSvgRenderer.#center(element)
         const size = CircuitJsonUnits.optionalSize(element.size || element)
         if (!center || !size) return ''
@@ -369,7 +481,9 @@ export class CircuitJsonSchematicSvgRenderer {
             '" height="' +
             CircuitJsonSchematicSvgRenderer.#formatNumber(size.height) +
             '"' +
-            CircuitJsonSchematicSvgPrimitiveAttributes.attributes(element) +
+            CircuitJsonSchematicSvgPrimitiveAttributes.attributes(element, {
+                scale
+            }) +
             '></rect>'
         )
     }
@@ -377,9 +491,10 @@ export class CircuitJsonSchematicSvgRenderer {
     /**
      * Renders one schematic circle.
      * @param {object} element Circle element.
+     * @param {Record<string, any>} scale Drawing scale.
      * @returns {string}
      */
-    static #circleElement(element) {
+    static #circleElement(element, scale) {
         const center = CircuitJsonSchematicSvgRenderer.#center(element)
         const radius = CircuitJsonUnits.optionalLength(element.radius)
         if (!center || radius === null) return ''
@@ -391,7 +506,9 @@ export class CircuitJsonSchematicSvgRenderer {
             '" r="' +
             CircuitJsonSchematicSvgRenderer.#formatNumber(radius) +
             '"' +
-            CircuitJsonSchematicSvgPrimitiveAttributes.attributes(element) +
+            CircuitJsonSchematicSvgPrimitiveAttributes.attributes(element, {
+                scale
+            }) +
             '></circle>'
         )
     }
@@ -399,9 +516,10 @@ export class CircuitJsonSchematicSvgRenderer {
     /**
      * Renders one schematic arc.
      * @param {object} element Arc element.
+     * @param {Record<string, any>} scale Drawing scale.
      * @returns {string}
      */
-    static #arcElement(element) {
+    static #arcElement(element, scale) {
         const threePointPath = CircuitJsonSchematicSvgArcPath.fromThreePoints(
             CircuitJsonSchematicSvgRenderer.#point(element.start),
             CircuitJsonSchematicSvgRenderer.#point(element.mid),
@@ -413,7 +531,8 @@ export class CircuitJsonSchematicSvgRenderer {
                 CircuitJsonSchematicSvgRenderer.#escapeHtml(threePointPath) +
                 '"' +
                 CircuitJsonSchematicSvgPrimitiveAttributes.attributes(element, {
-                    fill: false
+                    fill: false,
+                    scale
                 }) +
                 '></path>'
             )
@@ -494,7 +613,8 @@ export class CircuitJsonSchematicSvgRenderer {
             path +
             '"' +
             CircuitJsonSchematicSvgPrimitiveAttributes.attributes(element, {
-                fill: false
+                fill: false,
+                scale
             }) +
             '></path>'
         )
@@ -503,9 +623,10 @@ export class CircuitJsonSchematicSvgRenderer {
     /**
      * Renders one schematic polyline path.
      * @param {object} element Path element.
+     * @param {Record<string, any>} scale Drawing scale.
      * @returns {string}
      */
-    static #pathElement(element) {
+    static #pathElement(element, scale) {
         const points = CircuitJsonSchematicSvgRenderer.#points(element)
         if (points.length < 2) return ''
         const tag = element?.is_filled === true ? 'polygon' : 'polyline'
@@ -518,7 +639,8 @@ export class CircuitJsonSchematicSvgRenderer {
             ) +
             '"' +
             CircuitJsonSchematicSvgPrimitiveAttributes.attributes(element, {
-                fill: tag === 'polygon'
+                fill: tag === 'polygon',
+                scale
             }) +
             '></' +
             tag +
@@ -527,285 +649,90 @@ export class CircuitJsonSchematicSvgRenderer {
     }
 
     /**
-     * Renders schematic ports.
-     * @param {{ elementsByType: Map<string, object[]> }} index Element index.
-     * @param {Map<string, object>} sourcePorts Source-port lookup.
-     * @param {WeakMap<object, string>} portHintCache Render-scoped hint cache.
-     * @returns {string}
-     */
-    static #renderPorts(index, sourcePorts, portHintCache) {
-        const ports = CircuitJsonSchematicSvgRenderer.#all(
-            index,
-            'schematic_port'
-        )
-            .map((element) =>
-                CircuitJsonSchematicSvgRenderer.#portElement(
-                    element,
-                    sourcePorts,
-                    portHintCache
-                )
-            )
-            .filter(Boolean)
-        return ports.length
-            ? '<g class="schematic-ports">' + ports.join('') + '</g>'
-            : ''
-    }
-
-    /**
-     * Renders one schematic port marker.
-     * @param {object} element Port element.
-     * @param {Map<string, object>} sourcePorts Source port lookup.
-     * @param {WeakMap<object, string>} portHintCache Render-scoped hint cache.
-     * @returns {string}
-     */
-    static #portElement(element, sourcePorts, portHintCache) {
-        const center = CircuitJsonSchematicSvgRenderer.#center(element)
-        if (!center) return ''
-        const sourcePortId = String(element.source_port_id || '').trim()
-        const sourcePort = sourcePorts.get(sourcePortId) || null
-        const label = CircuitJsonSchematicSvgPortMetadata.label(
-            element,
-            sourcePort,
-            portHintCache
-        )
-
-        return (
-            '<g ' +
-            CircuitJsonSchematicSvgPortMetadata.attributes(
-                element,
-                sourcePort
-            ) +
-            '><circle class="schematic-port__terminal" cx="' +
-            CircuitJsonSchematicSvgRenderer.#formatNumber(center.x) +
-            '" cy="' +
-            CircuitJsonSchematicSvgRenderer.#formatNumber(center.y) +
-            '" r="0.35"></circle><text class="schematic-port__label" x="' +
-            CircuitJsonSchematicSvgRenderer.#formatNumber(center.x + 0.7) +
-            '" y="' +
-            CircuitJsonSchematicSvgRenderer.#formatNumber(center.y) +
-            '" dominant-baseline="central">' +
-            CircuitJsonSchematicSvgRenderer.#escapeHtml(label) +
-            '</text></g>'
-        )
-    }
-
-    /**
      * Renders schematic tables and cells.
      * @param {{ elementsByType: Map<string, object[]> }} index Element index.
+     * @param {Record<string, any>} scale Drawing scale.
      * @returns {string}
      */
-    static #renderTables(index) {
-        return CircuitJsonSchematicTableSvgRenderer.render(index, {
-            escapeHtml: CircuitJsonSchematicSvgRenderer.#escapeHtml,
-            formatNumber: CircuitJsonSchematicSvgRenderer.#formatNumber
-        })
-    }
-
-    /**
-     * Renders schematic text and net labels.
-     * @param {{ elementsByType: Map<string, object[]> }} index Element index.
-     * @returns {string}
-     */
-    static #renderTexts(index) {
-        const texts = ['schematic_text', 'schematic_net_label']
-            .flatMap((type) =>
-                CircuitJsonSchematicSvgRenderer.#all(index, type)
-            )
-            .map((element) =>
-                CircuitJsonSchematicSvgRenderer.#textElement(element)
-            )
-            .filter(Boolean)
-        return texts.length
-            ? '<g class="schematic-texts">' + texts.join('') + '</g>'
-            : ''
-    }
-
-    /**
-     * Renders one schematic text row.
-     * @param {object} element Text element.
-     * @returns {string}
-     */
-    static #textElement(element) {
-        const point =
-            CircuitJsonSchematicSvgRenderer.#point(element.anchor_position) ||
-            CircuitJsonSchematicSvgRenderer.#point(element.position) ||
-            CircuitJsonSchematicSvgRenderer.#center(element)
-        if (!point) return ''
-        const fontSize = CircuitJsonUnits.optionalLength(element.font_size)
-        const rotation = CircuitJsonUnits.angle(
-            element.ccw_rotation ?? element.rotation,
-            0
-        )
-        const anchor = element.anchor || element.anchor_side
-        const attributes = [
-            'class="schematic-text"',
-            'x="' +
-                CircuitJsonSchematicSvgRenderer.#formatNumber(point.x) +
-                '"',
-            'y="' + CircuitJsonSchematicSvgRenderer.#formatNumber(point.y) + '"'
-        ]
-
-        if (fontSize !== null) {
-            attributes.push(
-                'font-size="' +
-                    CircuitJsonSchematicSvgRenderer.#formatNumber(fontSize) +
-                    '"'
-            )
-        }
-        if (anchor) {
-            const alignment = SchematicTextAnchor.resolve(anchor)
-            attributes.push('text-anchor="' + alignment.textAnchor + '"')
-            if (alignment.baseline) {
-                attributes.push(
-                    'dominant-baseline="' + alignment.baseline + '"'
-                )
-            }
-        }
-        if (rotation) {
-            attributes.push(
-                'transform="rotate(' +
-                    CircuitJsonSchematicSvgRenderer.#formatNumber(rotation) +
-                    ' ' +
-                    CircuitJsonSchematicSvgRenderer.#formatNumber(point.x) +
-                    ' ' +
-                    CircuitJsonSchematicSvgRenderer.#formatNumber(point.y) +
-                    ')"'
-            )
-        }
-
-        return (
-            '<text ' +
-            attributes.join(' ') +
-            '>' +
-            CircuitJsonSchematicSvgRenderer.#escapeHtml(
-                element.text || element.name || ''
-            ) +
-            '</text>'
-        )
-    }
-
-    /**
-     * Renders schematic probe markers.
-     * @param {{ elementsByType: Map<string, object[]> }} index Element index.
-     * @returns {string}
-     */
-    static #renderProbes(index) {
-        const probes = ['schematic_voltage_probe']
-            .flatMap((type) =>
-                CircuitJsonSchematicSvgRenderer.#all(index, type)
-            )
-            .map((element) =>
-                CircuitJsonSchematicSvgRenderer.#probeElement(element)
-            )
-            .filter(Boolean)
-        return probes.length
-            ? '<g class="schematic-probes">' + probes.join('') + '</g>'
-            : ''
-    }
-
-    /**
-     * Renders one schematic probe.
-     * @param {object} element Probe element.
-     * @returns {string}
-     */
-    static #probeElement(element) {
-        const center =
-            CircuitJsonSchematicSvgRenderer.#point(element.position) ||
-            CircuitJsonSchematicSvgRenderer.#center(element)
-        if (!center) return ''
-        const label = String(element.name || element.label || '').trim()
-        return (
-            '<g class="schematic-probe" data-schematic-probe-id="' +
-            CircuitJsonSchematicSvgRenderer.#escapeHtml(
-                CircuitJsonIndexer.getElementId(element)
-            ) +
-            '"><circle cx="' +
-            CircuitJsonSchematicSvgRenderer.#formatNumber(center.x) +
-            '" cy="' +
-            CircuitJsonSchematicSvgRenderer.#formatNumber(center.y) +
-            '" r="0.45"></circle><text x="' +
-            CircuitJsonSchematicSvgRenderer.#formatNumber(center.x + 0.65) +
-            '" y="' +
-            CircuitJsonSchematicSvgRenderer.#formatNumber(center.y) +
-            '" dominant-baseline="central">' +
-            CircuitJsonSchematicSvgRenderer.#escapeHtml(label) +
-            '</text></g>'
+    static #renderTables(index, scale) {
+        return CircuitJsonSchematicTableSvgRenderer.render(
+            index,
+            {
+                escapeHtml: CircuitJsonSchematicSvgRenderer.#escapeHtml,
+                formatNumber: CircuitJsonSchematicSvgRenderer.#formatNumber
+            },
+            scale
         )
     }
 
     /**
      * Renders schematic debug objects.
      * @param {{ elementsByType: Map<string, object[]> }} index Element index.
+     * @param {Record<string, any>} scale Drawing scale.
      * @returns {string}
      */
-    static #renderDebugObjects(index) {
+    static #renderDebugObjects(index, scale) {
         const objects = CircuitJsonSchematicSvgRenderer.#all(
             index,
             'schematic_debug_object'
         )
-            .map((element) => CircuitJsonSchematicDebugRenderer.render(element))
+            .map((element) =>
+                CircuitJsonSchematicDebugRenderer.render(element, scale)
+            )
             .filter(Boolean)
-        return objects.length
-            ? '<g class="schematic-debug-objects">' + objects.join('') + '</g>'
-            : ''
+        return CircuitJsonSchematicSvgRenderer.#labeledGroup(
+            'schematic-debug-objects',
+            objects,
+            scale
+        )
     }
 
     /**
-     * Renders schematic warning and error markers.
-     * @param {{ elements: object[] }} index Element index.
-     * @returns {string}
+     * Wraps shapes with labels. Text and line defaults apply to all children.
+     * @param {string} className Group class.
+     * @param {string[]} markup Child markup.
+     * @param {Record<string, any>} scale Drawing scale.
+     * @returns {string} SVG group or an empty string.
      */
-    static #renderDiagnostics(index) {
-        const diagnostics = (index.elements || [])
-            .filter((element) => {
-                const type = String(element?.type || '')
-                return (
-                    type.startsWith('schematic_') &&
-                    /(?:error|warning)/iu.test(type)
-                )
-            })
-            .map((element) =>
-                CircuitJsonSchematicSvgRenderer.#diagnosticElement(element)
-            )
-            .filter(Boolean)
-        return diagnostics.length
-            ? '<g class="schematic-diagnostics">' +
-                  diagnostics.join('') +
+    static #labeledGroup(className, markup, scale) {
+        return markup.length
+            ? SchematicDrawingPaint.openGroup(className, scale, {
+                  fill: SchematicDrawingPaint.defaults.text,
+                  'stroke-width': scale.strokeWidth
+              }) +
+                  markup.join('') +
                   '</g>'
             : ''
     }
 
     /**
-     * Renders one schematic diagnostic marker.
-     * @param {object} element Diagnostic row.
-     * @returns {string}
+     * Wraps outlines that may come without an authored stroke.
+     * @param {string} className Group class.
+     * @param {string[]} markup Child markup.
+     * @param {Record<string, any>} scale Drawing scale.
+     * @returns {string} SVG group or an empty string.
      */
-    static #diagnosticElement(element) {
-        const center = CircuitJsonSchematicSvgRenderer.#center(element) || {
-            x: 0,
-            y: 0
-        }
-        const severity = String(element.warning_type ? 'warning' : 'error')
-        return (
-            '<g class="schematic-diagnostic-marker schematic-diagnostic-marker--' +
-            severity +
-            '" data-schematic-diagnostic-id="' +
-            CircuitJsonSchematicSvgRenderer.#escapeHtml(
-                CircuitJsonIndexer.getElementId(element)
-            ) +
-            '"><title>' +
-            CircuitJsonSchematicSvgRenderer.#escapeHtml(
-                element.message ||
-                    element.error_type ||
-                    element.warning_type ||
-                    ''
-            ) +
-            '</title><circle cx="' +
-            CircuitJsonSchematicSvgRenderer.#formatNumber(center.x) +
-            '" cy="' +
-            CircuitJsonSchematicSvgRenderer.#formatNumber(center.y) +
-            '" r="0.45"></circle></g>'
-        )
+    static #strokedGroup(className, markup, scale) {
+        return markup.length
+            ? SchematicDrawingPaint.openGroup(className, scale, {
+                  stroke: SchematicDrawingPaint.defaults.ink,
+                  'stroke-width': scale.strokeWidth
+              }) +
+                  markup.join('') +
+                  '</g>'
+            : ''
+    }
+
+    /**
+     * Serializes attributes that only canonical drawings carry.
+     * @param {Record<string, any>} scale Drawing scale.
+     * @param {Record<string, string | number>} attributes Attribute values.
+     * @returns {string} SVG attributes or an empty string.
+     */
+    static #canonical(scale, attributes) {
+        return scale.canonical
+            ? SchematicDrawingPaint.attributes(attributes)
+            : ''
     }
 
     /**

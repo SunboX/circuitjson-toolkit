@@ -1,4 +1,5 @@
 import { CircuitJsonUnits } from '../core/CircuitJsonUnits.mjs'
+import { SchematicDrawingPaint } from './SchematicDrawingPaint.mjs'
 import { SchematicTableGeometry } from './SchematicTableGeometry.mjs'
 
 /**
@@ -9,15 +10,17 @@ export class CircuitJsonSchematicTableSvgRenderer {
      * Renders all schematic table markup.
      * @param {{ elementsByType: Map<string, object[]> }} index Element index.
      * @param {{ escapeHtml: (value: unknown) => string, formatNumber: (value: number) => string }} formatters Formatting helpers.
+     * @param {Record<string, any>} scale Drawing scale.
      * @returns {string}
      */
-    static render(index, formatters) {
+    static render(index, formatters, scale) {
         const tables = SchematicTableGeometry.models(index)
         const tableMarkup = [...tables.values()]
             .map((table) =>
                 CircuitJsonSchematicTableSvgRenderer.#tableElement(
                     table,
-                    formatters
+                    formatters,
+                    scale
                 )
             )
             .filter(Boolean)
@@ -29,13 +32,19 @@ export class CircuitJsonSchematicTableSvgRenderer {
                 CircuitJsonSchematicTableSvgRenderer.#tableCellElement(
                     cell,
                     tables.get(String(cell.schematic_table_id || '').trim()),
-                    formatters
+                    formatters,
+                    scale
                 )
             )
             .filter(Boolean)
         const markup = [...tableMarkup, ...cellMarkup]
         return markup.length
-            ? '<g class="schematic-tables">' + markup.join('') + '</g>'
+            ? SchematicDrawingPaint.openGroup('schematic-tables', scale, {
+                  fill: SchematicDrawingPaint.defaults.text,
+                  'stroke-width': scale.strokeWidth
+              }) +
+                  markup.join('') +
+                  '</g>'
             : ''
     }
 
@@ -43,9 +52,10 @@ export class CircuitJsonSchematicTableSvgRenderer {
      * Renders one table frame.
      * @param {object} table Table model.
      * @param {{ escapeHtml: (value: unknown) => string, formatNumber: (value: number) => string }} formatters Formatting helpers.
+     * @param {Record<string, any>} scale Drawing scale.
      * @returns {string}
      */
-    static #tableElement(table, formatters) {
+    static #tableElement(table, formatters, scale) {
         return (
             '<rect class="schematic-table" data-schematic-table-id="' +
             formatters.escapeHtml(table.id) +
@@ -53,7 +63,8 @@ export class CircuitJsonSchematicTableSvgRenderer {
             CircuitJsonSchematicTableSvgRenderer.#rectAttributes(
                 table,
                 table.borderWidth,
-                formatters
+                formatters,
+                scale
             ) +
             '></rect>'
         )
@@ -64,9 +75,10 @@ export class CircuitJsonSchematicTableSvgRenderer {
      * @param {object} element Cell element.
      * @param {object | undefined} table Parent table model.
      * @param {{ escapeHtml: (value: unknown) => string, formatNumber: (value: number) => string }} formatters Formatting helpers.
+     * @param {Record<string, any>} scale Drawing scale.
      * @returns {string}
      */
-    static #tableCellElement(element, table, formatters) {
+    static #tableCellElement(element, table, formatters, scale) {
         const rect = SchematicTableGeometry.cellRect(element, table)
         if (!rect) return ''
         const text = SchematicTableGeometry.textPosition(element, table, rect)
@@ -81,7 +93,8 @@ export class CircuitJsonSchematicTableSvgRenderer {
             CircuitJsonSchematicTableSvgRenderer.#rectAttributes(
                 rect,
                 table?.borderWidth,
-                formatters
+                formatters,
+                scale
             ) +
             '></rect><text x="' +
             formatters.formatNumber(text.x) +
@@ -107,9 +120,10 @@ export class CircuitJsonSchematicTableSvgRenderer {
      * @param {object} rect Rect model.
      * @param {number | null | undefined} borderWidth Border width.
      * @param {{ formatNumber: (value: number) => string }} formatters Formatting helpers.
+     * @param {Record<string, any>} scale Drawing scale.
      * @returns {string}
      */
-    static #rectAttributes(rect, borderWidth, formatters) {
+    static #rectAttributes(rect, borderWidth, formatters, scale) {
         const attributes = [
             ['x', rect.x],
             ['y', rect.y],
@@ -124,7 +138,15 @@ export class CircuitJsonSchematicTableSvgRenderer {
                 'stroke-width="' + formatters.formatNumber(borderWidth) + '"'
             )
         }
-        return attributes.join(' ')
+        return (
+            attributes.join(' ') +
+            (scale.canonical
+                ? SchematicDrawingPaint.attributes({
+                      fill: 'none',
+                      stroke: SchematicDrawingPaint.defaults.ink
+                  })
+                : '')
+        )
     }
 
     /**

@@ -1,6 +1,6 @@
+import { SafeSvgPaint } from './SafeSvgPaint.mjs'
 import { SafeXmlText } from './SafeXmlText.mjs'
-
-const DEFAULT_FILLED_PAINT = 'var(--schematic-fill-color, #f1d8bd)'
+import { SchematicDrawingPaint } from './SchematicDrawingPaint.mjs'
 
 /**
  * Builds SVG drawing attributes for schematic primitive rows.
@@ -9,7 +9,7 @@ export class CircuitJsonSchematicSvgPrimitiveAttributes {
     /**
      * Builds optional SVG attributes from common drawing style fields.
      * @param {object} element CircuitJSON element row.
-     * @param {{ fill?: boolean }} [options] Attribute options.
+     * @param {{ fill?: boolean, scale?: Record<string, any> }} [options] Attribute options.
      * @returns {string}
      */
     static attributes(element, options = {}) {
@@ -23,12 +23,21 @@ export class CircuitJsonSchematicSvgPrimitiveAttributes {
         const fillColor = CircuitJsonSchematicSvgPrimitiveAttributes.#text(
             element?.fill_color ?? element?.fillColor
         )
-        const dashArray =
-            CircuitJsonSchematicSvgPrimitiveAttributes.#dashArray(element)
+        const dashArray = CircuitJsonSchematicSvgPrimitiveAttributes.#dashArray(
+            element,
+            options.scale
+        )
         const lineCap =
             CircuitJsonSchematicSvgPrimitiveAttributes.#lineCap(element)
 
-        if (strokeWidth !== null) {
+        if (
+            strokeWidth !== null &&
+            !CircuitJsonSchematicSvgPrimitiveAttributes.#hidesLine(
+                element,
+                strokeWidth,
+                options
+            )
+        ) {
             attributes.push(
                 'stroke-width="' +
                     CircuitJsonSchematicSvgPrimitiveAttributes.#formatNumber(
@@ -79,6 +88,23 @@ export class CircuitJsonSchematicSvgPrimitiveAttributes {
     }
 
     /**
+     * Detects a width that would make a whole line disappear. Closed shapes
+     * may drop their outline that way, but a line has nothing else to show and
+     * takes the default width of the drawing instead.
+     * @param {object} element CircuitJSON element row.
+     * @param {number} strokeWidth Authored stroke width.
+     * @param {{ scale?: Record<string, any> }} options Attribute options.
+     * @returns {boolean} Whether the width hides a line.
+     */
+    static #hidesLine(element, strokeWidth, options) {
+        return (
+            options.scale?.canonical === true &&
+            strokeWidth <= 0 &&
+            ['schematic_line', 'schematic_trace'].includes(element?.type)
+        )
+    }
+
+    /**
      * Resolves deterministic fill semantics for one SVG primitive.
      * @param {object} element CircuitJSON element row.
      * @param {{ fill?: boolean }} options Attribute options.
@@ -90,7 +116,9 @@ export class CircuitJsonSchematicSvgPrimitiveAttributes {
             return 'none'
         }
         if (safeFill) return safeFill
-        return element?.is_filled === true ? DEFAULT_FILLED_PAINT : 'none'
+        return element?.is_filled === true
+            ? SchematicDrawingPaint.defaults.fill
+            : 'none'
     }
 
     /**
@@ -113,11 +141,13 @@ export class CircuitJsonSchematicSvgPrimitiveAttributes {
     }
 
     /**
-     * Resolves a stroke dash array.
+     * Resolves a stroke dash array. The default pattern follows the scale of
+     * canonical drawings.
      * @param {object} element CircuitJSON element row.
+     * @param {Record<string, any>} [scale] Drawing scale.
      * @returns {string}
      */
-    static #dashArray(element) {
+    static #dashArray(element, scale) {
         const dashLength = CircuitJsonSchematicSvgPrimitiveAttributes.#number(
             element?.dash_length ?? element?.dashLength
         )
@@ -150,7 +180,15 @@ export class CircuitJsonSchematicSvgPrimitiveAttributes {
             )
 
         if (parts.length) return parts.join(' ')
-        return element?.is_dashed ? '0.4 0.25' : ''
+        if (!element?.is_dashed) return ''
+        const unit = scale?.canonical ? scale.labelSize : 1
+        return [0.4, 0.25]
+            .map((part) =>
+                CircuitJsonSchematicSvgPrimitiveAttributes.#formatNumber(
+                    part * unit
+                )
+            )
+            .join(' ')
     }
 
     /**
@@ -185,4 +223,3 @@ export class CircuitJsonSchematicSvgPrimitiveAttributes {
         return SafeXmlText.escape(value)
     }
 }
-import { SafeSvgPaint } from './SafeSvgPaint.mjs'

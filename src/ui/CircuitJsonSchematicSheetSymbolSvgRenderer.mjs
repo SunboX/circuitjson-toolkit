@@ -1,15 +1,18 @@
 import { CircuitJsonUnits } from '../core/CircuitJsonUnits.mjs'
 import { CircuitJsonSchematicSvgPrimitiveAttributes } from './CircuitJsonSchematicSvgPrimitiveAttributes.mjs'
+import { SafeSvgPaint } from './SafeSvgPaint.mjs'
 import { SafeXmlText } from './SafeXmlText.mjs'
+import { SchematicDrawingPaint } from './SchematicDrawingPaint.mjs'
 
 /** Renders hierarchical child-sheet symbols without treating them as pages. */
 export class CircuitJsonSchematicSheetSymbolSvgRenderer {
     /**
      * Renders child-sheet symbols in their authored order.
      * @param {object[]} symbols Canonical sheet-symbol rows.
+     * @param {Record<string, any>} scale Drawing scale.
      * @returns {string} SVG group or an empty string.
      */
-    static render(symbols) {
+    static render(symbols, scale) {
         const markup = (symbols || [])
             .map((symbol, index) => ({ symbol, index }))
             .sort(
@@ -22,20 +25,33 @@ export class CircuitJsonSchematicSheetSymbolSvgRenderer {
                         ) || left.index - right.index
             )
             .map(({ symbol }) =>
-                CircuitJsonSchematicSheetSymbolSvgRenderer.#symbol(symbol)
+                CircuitJsonSchematicSheetSymbolSvgRenderer.#symbol(
+                    symbol,
+                    scale
+                )
             )
             .filter(Boolean)
         return markup.length
-            ? '<g class="schematic-sheet-symbols">' + markup.join('') + '</g>'
+            ? SchematicDrawingPaint.openGroup(
+                  'schematic-sheet-symbols',
+                  scale,
+                  {
+                      fill: SchematicDrawingPaint.defaults.text,
+                      'stroke-width': scale.strokeWidth
+                  }
+              ) +
+                  markup.join('') +
+                  '</g>'
             : ''
     }
 
     /**
      * Renders one child-sheet box and its generated name label.
      * @param {object} symbol Sheet-symbol row.
+     * @param {Record<string, any>} scale Drawing scale.
      * @returns {string} SVG markup or an empty string.
      */
-    static #symbol(symbol) {
+    static #symbol(symbol, scale) {
         const center = CircuitJsonUnits.optionalPoint(symbol.center)
         const size = CircuitJsonUnits.optionalSize(symbol)
         if (!center || !size || size.width <= 0 || size.height <= 0) return ''
@@ -62,11 +78,31 @@ export class CircuitJsonSchematicSheetSymbolSvgRenderer {
             '" height="' +
             CircuitJsonSchematicSheetSymbolSvgRenderer.#number(size.height) +
             '"' +
-            CircuitJsonSchematicSvgPrimitiveAttributes.attributes(symbol) +
+            CircuitJsonSchematicSheetSymbolSvgRenderer.#outline(symbol, scale) +
+            CircuitJsonSchematicSvgPrimitiveAttributes.attributes(symbol, {
+                scale
+            }) +
             '></rect>' +
             CircuitJsonSchematicSheetSymbolSvgRenderer.#label(symbol, center) +
             '</g>'
         )
+    }
+
+    /**
+     * Outlines a child-sheet box without an authored stroke color.
+     * @param {object} symbol Sheet-symbol row.
+     * @param {Record<string, any>} scale Drawing scale.
+     * @returns {string} SVG stroke attribute or an empty string.
+     */
+    static #outline(symbol, scale) {
+        const authored = SafeSvgPaint.color(
+            symbol.stroke_color ?? symbol.strokeColor ?? symbol.color
+        )
+        return scale.canonical && !authored
+            ? SchematicDrawingPaint.attributes({
+                  stroke: SchematicDrawingPaint.defaults.ink
+              })
+            : ''
     }
 
     /**

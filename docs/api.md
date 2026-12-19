@@ -508,6 +508,41 @@ valid authored paint or fall back to `var(--schematic-fill-color, #f1d8bd)`.
 Generic component and symbol bodies use the same fill variable plus
 `var(--schematic-default-ink-color, #008aa3)` for their stroke.
 
+Since 1.4.10, rows without an authored color never fall back to the black
+default paint of SVG. They use these variables, each with a light fallback:
+
+- `--schematic-default-ink-color`: lines, traces, junctions, outlines,
+  tables, pins, and port terminals
+- `--schematic-text-color`: texts and generated labels
+- `--schematic-note-border-color`: outlines of `schematic_group` rows
+- `--schematic-alert-color`: probes, debug objects, and diagnostics
+- `--schematic-sheet-backdrop-fill` and `--schematic-sheet-backdrop-stroke`:
+  the sheet
+
+Authored colors stay literal in the drawing, texts included: a `stroke` or
+`fill` attribute is an authored color unless it is `none` or starts with
+`var(`. For hosts with a dark theme, one
+`<style class="schematic-authored-palette">` inside the SVG repeats the
+authored color of every such element as the custom property
+`--schematic-authored-stroke` or `--schematic-authored-fill`. A host theme can
+derive its own paint from it:
+
+```css
+[data-theme='dark']
+    .schematic-svg--circuitjson
+    [stroke]:not([stroke^='var('], [stroke='none']) {
+    stroke: oklch(
+        from var(--schematic-authored-stroke) calc(0.96 - 0.65 * l) c h
+    );
+}
+```
+
+Label heights, stroke widths, and marker sizes without an authored value
+follow the sheet, see
+[schematic rows](model-format.md#assets-and-diagnostics). The direct
+`CircuitJsonSchematicSvgRenderer` extension entry keeps its fixed sizes and
+its original markup.
+
 ### `BomTableRenderer.render(document, options?)`
 
 Returns deterministic BOM HTML from standard source-component fields. Legacy

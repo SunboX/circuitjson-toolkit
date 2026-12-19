@@ -68,6 +68,25 @@ export class CircuitJsonSchematicSvgPortMetadata {
     }
 
     /**
+     * Resolves the label a canonical drawing shows for one port.
+     * `display_pin_label` states it, an empty one hides it. Ports without that
+     * field show the name of their source port.
+     * @param {object} element Schematic port row.
+     * @param {object | null} sourcePort Linked source port row.
+     * @param {WeakMap<object, string> | null} [hintCache] Render-scoped hint cache.
+     * @returns {string}
+     */
+    static displayLabel(element, sourcePort, hintCache = null) {
+        return typeof element.display_pin_label === 'string'
+            ? element.display_pin_label.trim()
+            : CircuitJsonSchematicSvgPortMetadata.label(
+                  element,
+                  sourcePort,
+                  hintCache
+              )
+    }
+
+    /**
      * Resolves a visible schematic port label.
      * @param {object} element Schematic port row.
      * @param {object | null} sourcePort Linked source port row.
@@ -90,6 +109,24 @@ export class CircuitJsonSchematicSvgPortMetadata {
                   sourcePort,
                   hintCache
               )
+    }
+
+    /**
+     * Returns whether a label only repeats the pin number of its port.
+     * @param {string} label Visible label.
+     * @param {object} element Schematic port row.
+     * @param {object | null} sourcePort Linked source port row.
+     * @returns {boolean} Whether the label is a bare pin number.
+     */
+    static isPinNumber(label, element, sourcePort) {
+        return (
+            label !== '' &&
+            label ===
+                CircuitJsonSchematicSvgPortMetadata.#firstText([
+                    element.pin_number,
+                    sourcePort?.pin_number
+                ])
+        )
     }
 
     /**

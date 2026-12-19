@@ -1,7 +1,19 @@
+import { SchematicTextAnchor } from './SchematicTextAnchor.mjs'
+
+const LINE_HEIGHT = 1.2
+
 /**
  * Estimates conservative bounds for SVG text in schematic user units.
  */
 export class SchematicTextBounds {
+    /**
+     * Returns the distance between two text lines per unit of text height.
+     * @returns {number} Relative line height.
+     */
+    static get lineHeight() {
+        return LINE_HEIGHT
+    }
+
     /**
      * Resolves rotated text bounds around its anchor point.
      * @param {{ x: number, y: number }} point Text anchor point.
@@ -20,7 +32,7 @@ export class SchematicTextBounds {
             characters = Math.max(characters, [...line].length)
         }
         const width = Math.max(fontSize * 0.3, characters * fontSize)
-        const height = Math.max(fontSize, lines.length * fontSize * 1.2)
+        const height = Math.max(fontSize, lines.length * fontSize * LINE_HEIGHT)
         const origin = SchematicTextBounds.#origin(
             point,
             width,
@@ -95,4 +107,3 @@ export class SchematicTextBounds {
         }
     }
 }
-import { SchematicTextAnchor } from './SchematicTextAnchor.mjs'

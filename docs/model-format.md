@@ -204,6 +204,36 @@ with the same meaning it has on `schematic_component`:
 `name` and `source_file_name` stay available as data in both cases. Renderers
 decide from this field alone and never compare `name` with text rows.
 
+`schematic_component` names the rows that draw it through their
+`schematic_component_id`. The renderer stands in only for what a document
+leaves out:
+
+- The box is generated unless the component owns graphics: `schematic_line`,
+  `schematic_rect`, `schematic_box`, `schematic_circle`, `schematic_arc`,
+  `schematic_path`, or `schematic_image`. `is_box_with_pins: true` always
+  requests it.
+- The centered name label is generated unless the component owns graphics,
+  `schematic_text`, or `schematic_table` rows. Such rows present the name
+  themselves or leave it out on purpose. `show_label: true` always requests
+  the label and `show_label: false` always omits it.
+
+Ports are no presentation rows. The renderer reads their standard fields:
+
+- `display_pin_label` states the visible label, an empty string hides it.
+  Without the field the port shows the name of its `source_port`.
+- `side_of_component`, or else `facing_direction`, puts names inside the
+  symbol and bare pin numbers beside the pin. Ports without both keep their
+  label to the right.
+- `distance_from_component_edge` is the pin length outside the symbol. It
+  moves the label to the symbol edge and draws the pin of a generated box.
+
+CircuitJSON fixes no physical scale for schematics. Labels without a
+`font_size` follow the typical text height of the selected sheet, limited by
+the distance between neighboring ports. Strokes, markers, and default dashes
+without an authored size follow that label height. Lines and traces with a
+`stroke_width` of zero count as lines without an authored width, while shapes
+keep a zero width as a missing border.
+
 Diagnostics have exact `code`, `severity`, `message`, `source`, `location`, and
 `details` fields. Severity is `info`, `warning`, or `error`.
 
