@@ -1,4 +1,5 @@
 import { CircuitJsonBomBuilder } from '../CircuitJsonBomBuilder.mjs'
+import { CircuitJsonBomValue } from '../CircuitJsonBomValue.mjs'
 import { CanonicalBomOrder } from './CanonicalBomOrder.mjs'
 
 /**
@@ -16,7 +17,7 @@ export class CanonicalBomRows {
             if (element?.type !== 'source_component') continue
             const designator = CanonicalBomRows.#designator(element)
             if (!designator) continue
-            const label = CanonicalBomRows.#displayValue(element)
+            const label = CircuitJsonBomValue.displayLabel(element)
             if (!label) continue
             const state = labelsByDesignator.get(designator)
             if (!state) {
@@ -70,22 +71,6 @@ export class CanonicalBomRows {
                 component.reference ||
                 component.designator ||
                 component.source_component_id ||
-                ''
-        ).trim()
-    }
-
-    /**
-     * Resolves standard display-only electrical fields.
-     * @param {object} component Source component.
-     * @returns {string} Display label.
-     */
-    static #displayValue(component) {
-        return String(
-            component.display_value ??
-                component.display_resistance ??
-                component.display_capacitance ??
-                component.display_inductance ??
-                component.display_max_resistance ??
                 ''
         ).trim()
     }

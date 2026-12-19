@@ -1,3 +1,4 @@
+import { CircuitJsonBomValue } from './CircuitJsonBomValue.mjs'
 import { CircuitJsonSourceMetadata } from './CircuitJsonSourceMetadata.mjs'
 
 /**
@@ -23,7 +24,7 @@ export class CircuitJsonBomBuilder {
                 groups.set(key, {
                     designators: [],
                     quantity: 0,
-                    value: CircuitJsonBomBuilder.#value(component),
+                    value: CircuitJsonBomValue.resolve(component),
                     pattern: CircuitJsonBomBuilder.#pattern(
                         component,
                         metadata
@@ -72,29 +73,12 @@ export class CircuitJsonBomBuilder {
      */
     static #groupKey(component, metadata) {
         return [
-            CircuitJsonBomBuilder.#value(component),
+            CircuitJsonBomValue.resolve(component),
             CircuitJsonBomBuilder.#pattern(component, metadata),
             CircuitJsonBomBuilder.#source(component),
             metadata.supplierPartNumber,
             metadata.sourceFtype
         ].join('\u001f')
-    }
-
-    /**
-     * Resolves a BOM value from common source component fields.
-     * @param {object} component Source component.
-     * @returns {string}
-     */
-    static #value(component) {
-        return String(
-            component.value ??
-                component.resistance ??
-                component.capacitance ??
-                component.inductance ??
-                component.frequency ??
-                component.voltage ??
-                ''
-        ).trim()
     }
 
     /**

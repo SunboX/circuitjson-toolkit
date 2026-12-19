@@ -513,6 +513,13 @@ Generic component and symbol bodies use the same fill variable plus
 Returns deterministic BOM HTML from standard source-component fields. Legacy
 prepared row input is retained only as a compatibility path.
 
+BOM rows group components by `value`, `resistance`, `capacitance`,
+`inductance`, `frequency`, or `voltage`, whichever is the first that holds
+text. Since 1.4.9, a component without any of these fields is grouped by its
+`display_value` or the typed display fields, so parts that only carry a display
+label no longer share one row. `CircuitJsonBomBuilder` from
+`circuitjson-toolkit/extensions` applies the same rule.
+
 The optional stylesheet is available at
 `circuitjson-toolkit/styles/renderers.css`.
 
