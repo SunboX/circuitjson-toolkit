@@ -187,18 +187,23 @@ const context = await CircuitJsonDocumentContext.prepareStructuredCloneAsync(
 structured-clone graph destructively; the caller must relinquish all aliases
 and shared-memory writers until the promise settles. The optional `yield`
 callback is awaited after model validation and repeatedly between bounded
-slices of dense-array traversal, Map/Set normalization, immutable text
-accounting, binary copying and installation, and property locking. Individual
-plain extension records are limited to 16,384 properties on this path.
+slices of record and dense-array traversal, Map/Set normalization, immutable
+text accounting, binary copying and installation, and property locking. A
+record may hold any number of properties within the extension limits; since
+1.4.11 wide records are divided into slices like everything else.
 
 Existing `CircuitJsonDocumentContext` inputs are already immutable and are
 reused immediately without an ownership declaration. During a new transfer,
 ordinary extension records retain their identity. Dense arrays are normalized
 into clean arrays while retaining graph aliases and cycles, so non-clone hidden
-properties cannot leave mutable state in the prepared context.
+properties cannot leave mutable state in the prepared context. Containers that
+are frozen or sealed already cannot take normalized values and are adopted as
+copies, including binary values that an earlier adoption protects.
 
-Acquired containers are shape-locked and their descriptors are checked during
-sealing. This is not a transactional snapshot of retained aliases: a caller
+Acquired records are closed for new properties. After the first pause that
+follows the completion of a record, its descriptors are compared with what was
+read from it, and the record is frozen, so only the records of one slice wait
+at any time. This is not a transactional snapshot of retained aliases: a caller
 that violates exclusive ownership can change a node before it is acquired, and
 a rejected transfer may leave part of the graph locked. Without an injected
 callback the method uses `scheduler.yield()` when available, then falls back to
@@ -289,6 +294,15 @@ model and retained extension nodes keep their identities and are validated and
 deeply frozen in place. The envelope schema, parameters, source-reference
 runtime option, and public return fields are unchanged. Binary payloads still
 pass through the defensive binary-property boundary.
+
+An extension graph may take over parts of a document that already exists, for
+example when a document is rebuilt with other parameters. Frozen containers
+that hold nothing but primitives, protected binary values, and further
+containers of this kind are kept as they are, so an object that stands in
+several places remains one object. Other frozen or sealed containers are
+adopted as normalized copies. Kept containers count toward the extension
+limits, and those of 1,024 items or more that an earlier adoption returned do so
+without another look at their content.
 
 This is a destructive ownership transfer for source-toolkit convergence
 builders. Call it only when the complete ordinary graph is newly created,
@@ -446,19 +460,20 @@ as `prepare()`. `options.yield` may be an async or synchronous function; it is
 awaited after model validation and between bounded slices of extension
 adoption and sealing. If omitted, the runtime uses `scheduler.yield()` when
 present or a zero-delay host task. The method returns a promise for the same
-immutable context shape. The cooperative path enforces the normal extension
-limits plus a 16,384-property limit on each individual plain record.
+immutable context shape. The cooperative path enforces the same extension
+limits as the uninterrupted one.
 
 When `input` is already a `CircuitJsonDocumentContext`, the method performs no
 transfer and reuses it immediately, so `options.ownership` is not required.
 Transferred ordinary records are adopted in place; dense arrays are normalized
-to clean arrays with aliases and cycles preserved.
+to clean arrays with aliases and cycles preserved. Frozen or sealed containers
+are adopted as normalized copies.
 
 Use this only at a provenance boundary that guarantees standard local
 built-ins and ordinary enumerable string properties. Large strings, binary
-payloads, dense arrays, and Map/Set values are processed across cooperative
-pauses, then acquired containers are progressively locked before the proof and
-envelope are sealed. Mutation before a node is acquired is outside the
+payloads, wide records, dense arrays, and Map/Set values are processed across
+cooperative pauses. Completed containers are locked along the way, before the
+proof and envelope are sealed. Mutation before a node is acquired is outside the
 exclusive-transfer contract and cannot be detected reliably; rejection can
 leave a partially locked graph. Use `prepareStructuredClone()` for
 uninterrupted same-thread adoption and `prepare()` for untrusted or otherwise

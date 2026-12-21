@@ -107,6 +107,22 @@ exact-path regressions require cross-realm buffers, altered-prototype
 proxy-backed non-binary candidates to retain the prior prototype-independent
 behavior.
 
+Adoption contract tests count the property reads of an uninterrupted adoption
+and require exactly one for each property. They rebuild documents around
+adopted containers of several sizes and require that an object stays the same
+object in all of its places, also in cycles, and that kept containers obey the
+limits for items, bytes, and nesting. Closed containers are held to the same
+rules as open ones in both paths, and nothing that belongs to them may change.
+Rejected graphs have to stay as they were. Model lock tests require every
+container of a valid model to be frozen, whatever its size, and the same report
+for unsupported values at every size and position.
+
+Tests of the cooperative path compare its results, its accounting, and its
+failures with those of the uninterrupted one. No slice may acquire more than
+1,024 single-property records, because hosts rely on the pauses to stay
+responsive and to notice a cancellation. A record that changes in a pause has
+to be rejected, and it has to be locked one pause after its completion.
+
 Variant-geometry tests also lock rotation-local polygon-plated pad extents and
 pill drill dimensions, independent outer/drill rotations, and every legal
 outer-size field so Gerber, KiCad, Altium, and viewers share the same hole

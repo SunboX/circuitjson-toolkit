@@ -7,6 +7,9 @@ immutable CircuitJSON.
 
 - Canonical parser and project result envelopes
 - CircuitJSON validation proofs and request-scoped prepared contexts
+- Adoption of native extension graphs that reads every property once, accepts
+  records of any width within the extension limits, and keeps containers that
+  are adopted already as the same objects
 - Element, relation, connectivity, and PCB spatial indexes
 - Deterministic PCB, schematic, and BOM rendering
 - PCB hit testing, picking, selection, snapping, layers, and diagnostics

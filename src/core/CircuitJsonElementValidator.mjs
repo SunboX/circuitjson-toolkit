@@ -43,21 +43,14 @@ export class CircuitJsonElementValidator {
         )
         const errors = traversal.errors()
         if (errors.length === 0) {
-            const length = Object.getOwnPropertyDescriptor(
-                value,
-                'length'
-            ).value
-            for (let index = 0; index < length; index += 1) {
-                const element = Object.getOwnPropertyDescriptor(
-                    value,
-                    String(index)
-                ).value
-                errors.push(
-                    ...CircuitJsonElementValidator.#validateElementData(
-                        element,
+            // The traversal has proven a dense array of plain data properties.
+            for (let index = 0; index < value.length; index += 1) {
+                const elementErrors =
+                    CircuitJsonElementValidator.#validateElementData(
+                        value[index],
                         index
                     )
-                )
+                if (elementErrors.length > 0) errors.push(...elementErrors)
             }
         }
         traversal.commit(errors.length === 0)

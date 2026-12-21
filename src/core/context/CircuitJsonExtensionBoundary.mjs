@@ -50,25 +50,23 @@ export class CircuitJsonExtensionBoundary {
             ...EXTENSION_METADATA_LIMITS,
             standardBuiltins
         })
-        const snapshot = standardBuiltins
-            ? StructuredDataSnapshot.adoptStructuredClone(value, state)
-            : StructuredDataSnapshot.capture(value, state)
-        CircuitJsonExtensionBoundary.#rejectBinaryRoot(snapshot)
-        const adoption = standardBuiltins
-            ? StructuredDataSnapshot.consumeStructuredCloneAdoption(snapshot)
-            : null
-        if (adoption && normalize === null) {
-            StructuredDataSnapshot.sealStructuredCloneAdoption(adoption)
-        } else {
-            ProtectedExtensionBinaryBoundary.protect(snapshot)
+        if (standardBuiltins && normalize === null) {
+            const adopted = StructuredDataSnapshot.adoptStructuredClone(
+                value,
+                state
+            )
+            CircuitJsonExtensionBoundary.#rejectBinaryRoot(adopted)
+            CircuitJsonExtensionBoundary.#markOwned(adopted)
+            return adopted
         }
+        const snapshot = StructuredDataSnapshot.capture(value, state)
+        CircuitJsonExtensionBoundary.#rejectBinaryRoot(snapshot)
+        ProtectedExtensionBinaryBoundary.protect(snapshot)
         const normalized = normalize ? normalize(snapshot) : snapshot
         if (normalized !== snapshot) {
             ProtectedExtensionBinaryBoundary.protect(normalized)
         }
-        if (!adoption || normalize !== null) {
-            CircuitJsonExtensionBoundary.#freezeValue(normalized)
-        }
+        CircuitJsonExtensionBoundary.#freezeValue(normalized)
         CircuitJsonExtensionBoundary.#markOwned(normalized)
         return normalized
     }

@@ -82,13 +82,13 @@ export class StructuredDataSnapshot {
     }
 
     /**
-     * Adopts a proven standard structured-clone graph synchronously.
+     * Adopts and seals a proven standard structured-clone graph at once.
      * @param {unknown} value Structured-cloned metadata candidate.
      * @param {Record<string, any>} state Shared capture state.
-     * @returns {unknown} Adopted graph.
+     * @returns {unknown} Adopted and sealed graph.
      */
     static adoptStructuredClone(value, state) {
-        return StructuredCloneAdoption.adopt(
+        return StructuredCloneAdoption.adoptAndSeal(
             value,
             state,
             (candidate, captureState, depth) =>
@@ -111,26 +111,6 @@ export class StructuredDataSnapshot {
                 StructuredDataSnapshot.#capture(candidate, captureState, depth),
             yieldControl
         )
-    }
-
-    /**
-     * Consumes the sealing plan produced by synchronous clone adoption.
-     * @param {unknown} value Adopted graph root.
-     * @returns {object | null} Trusted one-use sealing plan.
-     * @internal
-     */
-    static consumeStructuredCloneAdoption(value) {
-        return StructuredCloneAdoption.consume(value)
-    }
-
-    /**
-     * Seals one synchronously adopted graph from its trusted plan.
-     * @param {object} plan Trusted adoption plan.
-     * @returns {void}
-     * @internal
-     */
-    static sealStructuredCloneAdoption(plan) {
-        StructuredCloneAdoption.seal(plan)
     }
 
     /**

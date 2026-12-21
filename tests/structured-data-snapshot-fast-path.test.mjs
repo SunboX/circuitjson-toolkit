@@ -660,13 +660,13 @@ test('exclusive ownership violations before acquisition are outside snapshot sem
     assert.equal(Object.isFrozen(context.extensions.fake.records.at(-1)), true)
 })
 
-test('cooperative preparation caps individual plain extension records', async () => {
-    const oversizedRecord = Object.fromEntries(
-        Array.from({ length: 16_385 }, (_, index) => [`field${index}`, index])
+test('cooperative preparation divides wide plain extension records', async () => {
+    const wideRecord = Object.fromEntries(
+        Array.from({ length: 40_000 }, (_, index) => [`field${index}`, index])
     )
     const document = structuredClone({
         schema: 'ecad-toolkit.document.v1',
-        id: 'document-cooperative-record-cap',
+        id: 'document-cooperative-wide-record',
         modelSchema: { name: 'circuit-json', version: '0.0.446' },
         model: [],
         source: {
@@ -674,18 +674,26 @@ test('cooperative preparation caps individual plain extension records', async ()
             fileName: 'fake-board.json',
             fileType: 'pcb'
         },
-        extensions: { fake: { oversizedRecord } },
+        extensions: { fake: { wideRecord } },
         assets: [],
         diagnostics: [],
         statistics: {}
     })
+    const transferred = document.extensions.fake.wideRecord
+    let yields = 0
 
-    await assert.rejects(
-        CircuitJsonDocumentContext.prepareStructuredCloneAsync(document, {
-            ownership: 'exclusive'
-        }),
-        /too many properties/iu
-    )
+    const context =
+        await CircuitJsonDocumentContext.prepareStructuredCloneAsync(document, {
+            ownership: 'exclusive',
+            yield: async () => {
+                yields += 1
+            }
+        })
+
+    assert.ok(yields > 2)
+    assert.strictEqual(context.extensions.fake.wideRecord, transferred)
+    assert.equal(Object.isFrozen(transferred), true)
+    assert.deepEqual(transferred, wideRecord)
 })
 
 test('asynchronous structured-clone preparation requires exclusive ownership', async () => {

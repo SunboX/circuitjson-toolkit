@@ -24,7 +24,7 @@ export class StructuredCloneCollectionNormalizer {
      * @param {object | null} prototype Captured prototype.
      * @param {PropertyKey[]} keys Captured own keys.
      * @param {number} depth Current collection depth.
-     * @param {{ adopt: (value: unknown, depth: number) => Generator<void, unknown, void>, checkpoint: () => Generator<void, void, void>, collect: (value: unknown) => Generator<void, void, void>, remember: (source: object, result: unknown[]) => void, reserve: (count: number) => void }} operations Traversal operations.
+     * @param {{ adopt: (value: unknown, depth: number) => Generator<void, unknown, void>, checkpoint: () => Generator<void, void, void>, own: (entries: unknown[]) => Iterable<void>, remember: (source: object, result: unknown[]) => void, reserve: (count: number) => void }} operations Traversal operations.
      * @returns {Generator<void, unknown, void>} Normalized collection or sentinel.
      */
     static *normalize(value, prototype, keys, depth, operations) {
@@ -64,12 +64,16 @@ export class StructuredCloneCollectionNormalizer {
                     `Canonical asset source ${map ? 'map' : 'set'} changed during inspection.`
                 )
             }
-            result[index] = map
-                ? [
-                      yield* operations.adopt(row.value[0], depth + 1),
-                      yield* operations.adopt(row.value[1], depth + 1)
-                  ]
-                : yield* operations.adopt(row.value, depth + 1)
+            if (map) {
+                const pair = [
+                    yield* operations.adopt(row.value[0], depth + 1),
+                    yield* operations.adopt(row.value[1], depth + 1)
+                ]
+                yield* operations.own(pair)
+                result[index] = pair
+            } else {
+                result[index] = yield* operations.adopt(row.value, depth + 1)
+            }
             yield* operations.checkpoint()
         }
         if (!Reflect.apply(iteratorNext, iterator, []).done) {
@@ -77,7 +81,7 @@ export class StructuredCloneCollectionNormalizer {
                 `Canonical asset source ${map ? 'map' : 'set'} changed during inspection.`
             )
         }
-        yield* operations.collect(result)
+        yield* operations.own(result)
         return result
     }
 }

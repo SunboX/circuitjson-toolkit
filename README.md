@@ -92,6 +92,11 @@ atomically instead of redefining every property. See the
 Version 1.4.4 forwards native worker failures even when the browser dispatches
 a plain error event. See the [1.4.4 release notes](docs/release-notes-v1.4.4.md).
 
+Version 1.4.11 adopts large native extension graphs in a fraction of the time
+and memory, in both the uninterrupted and the cooperative path. Records of any
+width are accepted, and a document that is rebuilt keeps the containers it
+takes over. See the [1.4.11 release notes](docs/release-notes-v1.4.11.md).
+
 Before 1.1.0:
 
 ```js
@@ -207,14 +212,14 @@ An already prepared `CircuitJsonDocumentContext` is reused immediately and
 does not require an ownership declaration because no graph is transferred.
 Ordinary extension records are adopted in place. Dense arrays are normalized
 into clean arrays while preserving aliases and cycles, preventing unsupported
-hidden properties from carrying mutable state into the context.
+hidden properties from carrying mutable state into the context. Containers
+that are frozen or sealed already are adopted as normalized copies.
 
-The model is validated and frozen before extension adoption begins. Dense
-arrays, Map/Set normalization, immutable text accounting, binary copying,
-binary installation, and property locking are divided into bounded slices.
-Individual plain extension records are limited to 16,384 properties on this
-cooperative path. The method returns the same
-`CircuitJsonDocumentContext` shape as the synchronous preparation methods.
+The model is validated and frozen before extension adoption begins. Records of
+any width, dense arrays, Map/Set normalization, immutable text accounting,
+binary copying, binary installation, and property locking are divided into
+bounded slices. The method returns the same `CircuitJsonDocumentContext` shape
+as the synchronous preparation methods.
 Omit `yield` to use `scheduler.yield()` when available and a zero-delay host
 task otherwise. This entry point accepts only exact platform structured-clone
 results with ordinary enumerable string properties.

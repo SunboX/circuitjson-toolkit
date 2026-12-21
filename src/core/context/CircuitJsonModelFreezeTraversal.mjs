@@ -1,3 +1,7 @@
+import { OwnKeys } from './OwnKeys.mjs'
+
+const SMALL_CONTAINER_PROPERTIES = 8
+
 /**
  * Collects JSON-shaped model values and freezes them only after validation.
  */
@@ -31,97 +35,112 @@ export class CircuitJsonModelFreezeTraversal {
      * @returns {void}
      */
     visit(value) {
-        const stack = [{ exit: false, value }]
-        while (stack.length) {
-            const frame = stack.pop()
-            if (frame.exit) {
-                this.#visiting.delete(frame.value)
-                if (this.#enabled) this.#targets.push(frame.value)
+        const frames = []
+        this.#enter(value, frames)
+        while (frames.length > 0) {
+            const frame = frames[frames.length - 1]
+            if (frame.index < frame.count) {
+                const child = this.#property(
+                    frame.value,
+                    frame.keys,
+                    frame.index
+                )
+                frame.index += 1
+                this.#enter(child, frames)
                 continue
             }
-            const current = frame.value
-            if (typeof current === 'function') {
-                this.#unsupportedContainer = true
-                continue
-            }
-            if (current === null || typeof current !== 'object') continue
-            if (!CircuitJsonModelFreezeTraversal.#plain(current)) {
-                this.#unsupportedContainer = true
-                continue
-            }
-            if (this.#visiting.has(current)) {
-                this.#cyclic = true
-                continue
-            }
-            if (this.#seen.has(current)) continue
-            this.#seen.add(current)
-            this.#visiting.add(current)
-
-            const children = Array.isArray(current)
-                ? this.#arrayChildren(current)
-                : this.#recordChildren(current)
-            stack.push({ exit: true, value: current })
-            for (let index = children.length - 1; index >= 0; index -= 1) {
-                stack.push({ exit: false, value: children[index] })
-            }
+            frames.pop()
+            this.#visiting.delete(frame.value)
+            this.#collect(frame.value)
         }
     }
 
     /**
-     * Visits one dense array through enumerable index data descriptors.
-     * @param {any[]} value Array value.
-     * @returns {unknown[]} Child values.
+     * Visits one value and opens it when it holds further containers.
+     * @param {unknown} value Candidate model value.
+     * @param {object[]} frames Open containers, innermost last.
+     * @returns {void}
      */
-    #arrayChildren(value) {
-        const keys = Reflect.ownKeys(value)
-        const length = Object.getOwnPropertyDescriptor(value, 'length')?.value
-        if (
-            !Number.isSafeInteger(length) ||
-            length < 0 ||
-            keys.length !== length + 1
-        ) {
+    #enter(value, frames) {
+        if (typeof value === 'function') this.#unsupportedContainer = true
+        if (value === null || typeof value !== 'object') return
+        const array = Array.isArray(value)
+        if (!CircuitJsonModelFreezeTraversal.#plain(value, array)) {
+            this.#unsupportedContainer = true
+            return
+        }
+        const ownKeys = OwnKeys.of(value)
+        const keys = array ? null : ownKeys
+        let count = ownKeys.length
+        if (array) {
+            // A dense array owns nothing but its items and its length.
+            count = value.length
+            if (ownKeys.length !== count + 1) {
+                this.#unsupportedShape = true
+                count = 0
+            }
+        }
+        // Small containers of primitives, such as points, are cheaper to read
+        // again than to remember, and they cannot be part of a cycle.
+        const large = count > SMALL_CONTAINER_PROPERTIES
+        if (large && !this.#remember(value)) return
+        let index = 0
+        while (index < count) {
+            const child = this.#property(value, keys, index)
+            if (typeof child === 'function') this.#unsupportedContainer = true
+            if (typeof child === 'object' && child !== null) break
+            index += 1
+        }
+        if (index === count) {
+            this.#collect(value)
+            return
+        }
+        if (!large && !this.#remember(value)) return
+        this.#visiting.add(value)
+        frames.push({ count, index, keys, value })
+    }
+
+    /**
+     * Notes one container and detects a visit from within itself.
+     * @param {object} value Plain container.
+     * @returns {boolean} Whether the container is visited for the first time.
+     */
+    #remember(value) {
+        const known = this.#seen.size
+        this.#seen.add(value)
+        if (this.#seen.size > known) return true
+        if (this.#visiting.has(value)) this.#cyclic = true
+        return false
+    }
+
+    /**
+     * Collects one completely visited container for the final lock.
+     * @param {object} value Plain container.
+     * @returns {void}
+     */
+    #collect(value) {
+        if (this.#enabled) this.#targets.push(value)
+    }
+
+    /**
+     * Reads one property and notes everything but plain enumerable data.
+     * @param {object} owner Plain container.
+     * @param {PropertyKey[] | null} keys Record keys, or null for arrays.
+     * @param {number} index Property position.
+     * @returns {unknown} Property value, or undefined for rejected properties.
+     */
+    #property(owner, keys, index) {
+        const key = keys === null ? index : keys[index]
+        const descriptor = Object.getOwnPropertyDescriptor(owner, key)
+        if (descriptor === undefined || !('value' in descriptor)) {
+            this.#unsupportedAccessor = true
+            return undefined
+        }
+        if (typeof key === 'symbol' || descriptor.enumerable !== true) {
             this.#unsupportedShape = true
-            return []
+            return undefined
         }
-        const children = []
-        for (let index = 0; index < length; index += 1) {
-            const descriptor = Object.getOwnPropertyDescriptor(
-                value,
-                String(index)
-            )
-            if (!descriptor || !Object.hasOwn(descriptor, 'value')) {
-                this.#unsupportedAccessor = true
-                continue
-            }
-            if (descriptor.enumerable !== true) {
-                this.#unsupportedShape = true
-                continue
-            }
-            children.push(descriptor.value)
-        }
-        return children
-    }
-
-    /**
-     * Visits one record through enumerable string-keyed data descriptors.
-     * @param {Record<string, unknown>} value Plain record value.
-     * @returns {unknown[]} Child values.
-     */
-    #recordChildren(value) {
-        const children = []
-        for (const key of Reflect.ownKeys(value)) {
-            const descriptor = Object.getOwnPropertyDescriptor(value, key)
-            if (!Object.hasOwn(descriptor, 'value')) {
-                this.#unsupportedAccessor = true
-                continue
-            }
-            if (typeof key !== 'string' || descriptor.enumerable !== true) {
-                this.#unsupportedShape = true
-                continue
-            }
-            children.push(descriptor.value)
-        }
-        return children
+        return descriptor.value
     }
 
     /**
@@ -163,15 +182,15 @@ export class CircuitJsonModelFreezeTraversal {
 
     /**
      * Returns true for arrays and true plain object records.
-     * @param {unknown} value Candidate.
+     * @param {object} value Candidate.
+     * @param {boolean} array Whether the candidate is an array.
      * @returns {boolean}
      */
-    static #plain(value) {
-        if (Array.isArray(value)) {
-            return Object.getPrototypeOf(value) === Array.prototype
-        }
+    static #plain(value, array) {
         const prototype = Object.getPrototypeOf(value)
-        return prototype === Object.prototype || prototype === null
+        return array
+            ? prototype === Array.prototype
+            : prototype === Object.prototype || prototype === null
     }
 }
 

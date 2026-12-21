@@ -104,7 +104,9 @@ Default parsing excludes raw/base64/full-payload graphs.
 When a caller explicitly selects a native extension, the toolkit captures and
 freezes that graph once under a distinct ceiling of 8,000,000 structured items
 and 128 MiB of string or binary content. The ceiling is shared across the
-selected namespace and applies equally after worker transfer. Canonical
+selected namespace and applies equally after worker transfer. A document that
+is rebuilt around parts of an adopted extension keeps these parts as they are,
+and they still count toward the ceiling. Canonical
 standalone documents allow the extension plus envelope overhead within ten
 million result values and 250 MB. Exact project envelopes allow sixteen million
 aggregate values and 256 MiB, while each document stays within ten million

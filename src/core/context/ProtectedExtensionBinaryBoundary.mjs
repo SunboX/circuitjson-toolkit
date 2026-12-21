@@ -1,6 +1,6 @@
 import { BinaryDataSnapshot } from './BinaryDataSnapshot.mjs'
 
-const PROTECTED_BINARY_GETTERS = new WeakSet()
+const PROTECTED_BINARY_GETTERS = new WeakMap()
 const CAPTURED_BINARY_PROPERTIES = new WeakSet()
 const PENDING_BINARY_CAPTURES = new WeakMap()
 const BINARY_COPY_CHUNK_BYTES = 64 * 1024
@@ -213,7 +213,7 @@ export class ProtectedExtensionBinaryBoundary {
         /** @returns {ArrayBuffer | Uint8Array | DataView} A defensive binary copy. */
         const readBinary = () =>
             BinaryDataSnapshot.clone(captured.ownedBinary, captured.ownedRange)
-        PROTECTED_BINARY_GETTERS.add(readBinary)
+        PROTECTED_BINARY_GETTERS.set(readBinary, captured.ownedRange.byteLength)
         Object.defineProperty(captured.owner, captured.key, {
             configurable: false,
             enumerable: descriptor.enumerable,
@@ -272,7 +272,7 @@ export class ProtectedExtensionBinaryBoundary {
                 /** @returns {ArrayBuffer | Uint8Array | DataView} A defensive binary copy. */
                 const readBinary = () =>
                     BinaryDataSnapshot.clone(ownedBinary, binary)
-                PROTECTED_BINARY_GETTERS.add(readBinary)
+                PROTECTED_BINARY_GETTERS.set(readBinary, binary.byteLength)
                 Object.defineProperty(current, key, {
                     configurable: false,
                     enumerable: descriptor.enumerable,
@@ -295,6 +295,17 @@ export class ProtectedExtensionBinaryBoundary {
             trusted: true,
             value: Reflect.apply(descriptor.get, undefined, [])
         }
+    }
+
+    /**
+     * Returns the size of a protected binary value without copying it.
+     * @param {PropertyDescriptor | undefined} descriptor Binary descriptor.
+     * @returns {number | null} Byte length, or null for any other property.
+     */
+    static byteLength(descriptor) {
+        return ProtectedExtensionBinaryBoundary.isProtected(descriptor)
+            ? PROTECTED_BINARY_GETTERS.get(descriptor.get)
+            : null
     }
 
     /**
