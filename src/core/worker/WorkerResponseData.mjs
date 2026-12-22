@@ -1,6 +1,7 @@
 import { ToolkitError } from '../contracts/ToolkitError.mjs'
 import { ToolkitProgress } from '../contracts/ToolkitProgress.mjs'
 import { RuntimeProxyBoundary } from '../contracts/RuntimeProxyBoundary.mjs'
+import { CIRCUIT_JSON_UPSTREAM_PROVENANCE } from '../CircuitJsonUpstreamSchema.mjs'
 import { CircuitJsonValidationProof } from '../context/CircuitJsonValidationProof.mjs'
 import { TOOLKIT_WORKER_PROTOCOL } from './ToolkitWorkerProtocol.mjs'
 import { WorkerRequestData } from './WorkerRequestData.mjs'
@@ -327,8 +328,8 @@ export class WorkerResponseData {
             'Toolkit worker model schema'
         )
         if (
-            modelSchema.name !== 'circuit-json' ||
-            modelSchema.version !== '0.0.446'
+            modelSchema.name !== CIRCUIT_JSON_UPSTREAM_PROVENANCE.package ||
+            modelSchema.version !== CIRCUIT_JSON_UPSTREAM_PROVENANCE.version
         ) {
             throw WorkerResponseData.#error(
                 'Toolkit worker model schema is invalid.'

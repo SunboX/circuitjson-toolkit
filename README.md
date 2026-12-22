@@ -114,6 +114,10 @@ no longer with their kind. See the [1.4.15 release notes](docs/release-notes-v1.
 Version 1.4.16 draws mirrored texts of boards where they stand, and shows texts that read
 backwards on the board. See the [1.4.16 release notes](docs/release-notes-v1.4.16.md).
 
+Version 1.4.17 opens files of every `circuit-json` version from `0.0.446` to `0.0.575`,
+such as boards with texts that belong to no part. See the
+[1.4.17 release notes](docs/release-notes-v1.4.17.md).
+
 Before 1.1.0:
 
 ```js
@@ -248,7 +252,7 @@ envelope:
 {
     schema: 'ecad-toolkit.document.v1',
     id: 'document-...',
-    modelSchema: { name: 'circuit-json', version: '0.0.446' },
+    modelSchema: { name: 'circuit-json', version: '0.0.575' },
     model: [],
     source: { format: 'circuitjson', fileName: 'board.json', fileType: 'circuitjson' },
     extensions: {},

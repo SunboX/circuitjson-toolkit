@@ -148,7 +148,7 @@ function createOversizedDocumentProject() {
                 id: 'document-oversized',
                 modelSchema: {
                     name: 'circuit-json',
-                    version: '0.0.446'
+                    version: '0.0.575'
                 },
                 model: [],
                 source: {
@@ -203,7 +203,7 @@ function createWorkerDocument(id, extension) {
         id,
         modelSchema: {
             name: 'circuit-json',
-            version: '0.0.446'
+            version: '0.0.575'
         },
         model: [],
         source: {

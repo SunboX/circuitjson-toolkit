@@ -2,6 +2,7 @@ import { CircuitJsonValidationProof } from '../context/CircuitJsonValidationProo
 import { CircuitJsonExtensionBoundary } from '../context/CircuitJsonExtensionBoundary.mjs'
 import { CircuitJsonReadOnlyDocument } from '../context/CircuitJsonReadOnlyDocument.mjs'
 import { CircuitJsonSerializedInputAudit } from '../CircuitJsonSerializedInputAudit.mjs'
+import { CIRCUIT_JSON_UPSTREAM_PROVENANCE } from '../CircuitJsonUpstreamSchema.mjs'
 import { ToolkitAsset } from './ToolkitAsset.mjs'
 import { ToolkitDiagnostic, cloneSafeValue } from './ToolkitDiagnostic.mjs'
 
@@ -40,8 +41,8 @@ export class DocumentResult {
                 fields.id || DocumentResult.sourceId('document', source)
             ),
             modelSchema: {
-                name: 'circuit-json',
-                version: '0.0.446'
+                name: CIRCUIT_JSON_UPSTREAM_PROVENANCE.package,
+                version: CIRCUIT_JSON_UPSTREAM_PROVENANCE.version
             },
             model: Array.isArray(fields.model) ? fields.model : [],
             source,

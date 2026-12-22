@@ -268,6 +268,8 @@ test('canonical PCB physical layer discovery stays bounded', () => {
             'inner4',
             'inner5',
             'inner6',
+            'inner7',
+            'inner8',
             'bottom'
         ]
     )

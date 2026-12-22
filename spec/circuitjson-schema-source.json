@@ -1,10 +1,16 @@
 {
     "package": "circuit-json",
-    "version": "0.0.446",
-    "integrity": "sha512-QH4nzxdUXe3T4znluJZSCgFZM/CEswOTCPetAaJ1tPpbiF2mDVuG92qJ94YRyT6dyWH1bwTAO3JzwMEoHcXdaA==",
+    "version": "0.0.575",
+    "integrity": "sha512-7/3jutXupQT7fxuDTXUc691VaCqg0TqkXiVLpq21+i370s2UD2nQnHRvNkGXpHQVpEzuakZR7sqxtBwJuPmWlw==",
     "distributionFile": "dist/index.mjs",
-    "distributionSha256": "00ec8b9ba71608252d7baa336b1c6380682b4272363b6e8d9d8483e4262b182f",
-    "contractSha256": "8c5086e8764497218d267ef0af310cbc749493723623cadfa654607d15930b07",
+    "distributionSha256": "46a9af6e21900ee63e348bbaf37f69d937f1fbae5ec7c8f4c5b7920ad70c0763",
+    "contractSha256": "7a0c00529be0362351d2b535572a0ed417ad11f41472e926daae98e889fe0a33",
+    "earlierVersions": {
+        "first": "0.0.446",
+        "last": "0.0.574",
+        "count": 128,
+        "contractSha256": "a617133f4de936e6d1ea814909dfe78882699bbc8fb31cfbca55eb802646bad6"
+    },
     "compilerDependencies": [
         {
             "package": "format-si-unit",
@@ -23,6 +29,6 @@
             "license": "MIT"
         }
     ],
-    "sourceUrl": "https://www.npmjs.com/package/circuit-json/v/0.0.446",
+    "sourceUrl": "https://www.npmjs.com/package/circuit-json/v/0.0.575",
     "license": "ISC"
 }

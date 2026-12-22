@@ -128,7 +128,7 @@ test('structured-clone contexts retain normalized extension binaries', () => {
         structuredClone({
             schema: 'ecad-toolkit.document.v1',
             id: 'document-fast-path',
-            modelSchema: { name: 'circuit-json', version: '0.0.446' },
+            modelSchema: { name: 'circuit-json', version: '0.0.575' },
             model: [],
             source: {
                 format: 'altium',
@@ -160,7 +160,7 @@ test('structured-clone adoption isolates retained extension binary views', () =>
     const document = structuredClone({
         schema: 'ecad-toolkit.document.v1',
         id: 'document-isolated-extension-binary',
-        modelSchema: { name: 'circuit-json', version: '0.0.446' },
+        modelSchema: { name: 'circuit-json', version: '0.0.575' },
         model: [],
         source: {
             format: 'fake',
@@ -199,7 +199,7 @@ test(
         const document = structuredClone({
             schema: 'ecad-toolkit.document.v1',
             id: 'document-isolated-shared-binary',
-            modelSchema: { name: 'circuit-json', version: '0.0.446' },
+            modelSchema: { name: 'circuit-json', version: '0.0.575' },
             model: [],
             source: {
                 format: 'fake',
@@ -246,7 +246,7 @@ test('structured-clone contexts adopt isolated plain extension graphs in place',
     const document = structuredClone({
         schema: 'ecad-toolkit.document.v1',
         id: 'document-owned-extension',
-        modelSchema: { name: 'circuit-json', version: '0.0.446' },
+        modelSchema: { name: 'circuit-json', version: '0.0.575' },
         model: [],
         source: {
             format: 'fake',
@@ -289,7 +289,7 @@ test('structured-clone adoption normalizes only built-in subtrees', () => {
     const document = structuredClone({
         schema: 'ecad-toolkit.document.v1',
         id: 'document-built-in-subtree',
-        modelSchema: { name: 'circuit-json', version: '0.0.446' },
+        modelSchema: { name: 'circuit-json', version: '0.0.575' },
         model: [],
         source: {
             format: 'fake',
@@ -326,7 +326,7 @@ test('structured-clone adoption reuses its validation traversal for sealing', ()
     const document = structuredClone({
         schema: 'ecad-toolkit.document.v1',
         id: 'document-single-pass-seal',
-        modelSchema: { name: 'circuit-json', version: '0.0.446' },
+        modelSchema: { name: 'circuit-json', version: '0.0.575' },
         model: [],
         source: {
             format: 'fake',
@@ -371,7 +371,7 @@ test('asynchronous structured-clone preparation yields before sealing extensions
     const document = structuredClone({
         schema: 'ecad-toolkit.document.v1',
         id: 'document-cooperative-prepare',
-        modelSchema: { name: 'circuit-json', version: '0.0.446' },
+        modelSchema: { name: 'circuit-json', version: '0.0.575' },
         model: [],
         source: {
             format: 'fake',
@@ -414,7 +414,7 @@ test('asynchronous structured-clone preparation yields inside large extension ad
     const document = structuredClone({
         schema: 'ecad-toolkit.document.v1',
         id: 'document-cooperative-large-extension',
-        modelSchema: { name: 'circuit-json', version: '0.0.446' },
+        modelSchema: { name: 'circuit-json', version: '0.0.575' },
         model: [],
         source: {
             format: 'fake',
@@ -464,7 +464,7 @@ test('exclusive ownership violation of an acquired record is rejected', async ()
     const document = structuredClone({
         schema: 'ecad-toolkit.document.v1',
         id: 'document-rejects-extension-race',
-        modelSchema: { name: 'circuit-json', version: '0.0.446' },
+        modelSchema: { name: 'circuit-json', version: '0.0.575' },
         model: [],
         source: {
             format: 'fake',
@@ -515,7 +515,7 @@ test('asynchronous structured-clone adoption freezes each acquired container ato
     const document = structuredClone({
         schema: 'ecad-toolkit.document.v1',
         id: 'document-cooperative-container-lock',
-        modelSchema: { name: 'circuit-json', version: '0.0.446' },
+        modelSchema: { name: 'circuit-json', version: '0.0.575' },
         model: [],
         source: {
             format: 'fake',
@@ -577,7 +577,7 @@ test('cooperative array normalization excludes hidden keys and preserves graph i
     const document = structuredClone({
         schema: 'ecad-toolkit.document.v1',
         id: 'document-cooperative-clean-array',
-        modelSchema: { name: 'circuit-json', version: '0.0.446' },
+        modelSchema: { name: 'circuit-json', version: '0.0.575' },
         model: [],
         source: {
             format: 'fake',
@@ -621,7 +621,7 @@ test('exclusive ownership violations before acquisition are outside snapshot sem
     const document = structuredClone({
         schema: 'ecad-toolkit.document.v1',
         id: 'document-exclusive-transfer-contract',
-        modelSchema: { name: 'circuit-json', version: '0.0.446' },
+        modelSchema: { name: 'circuit-json', version: '0.0.575' },
         model: [],
         source: {
             format: 'fake',
@@ -667,7 +667,7 @@ test('cooperative preparation divides wide plain extension records', async () =>
     const document = structuredClone({
         schema: 'ecad-toolkit.document.v1',
         id: 'document-cooperative-wide-record',
-        modelSchema: { name: 'circuit-json', version: '0.0.446' },
+        modelSchema: { name: 'circuit-json', version: '0.0.575' },
         model: [],
         source: {
             format: 'fake',
@@ -700,7 +700,7 @@ test('asynchronous structured-clone preparation requires exclusive ownership', a
     const document = structuredClone({
         schema: 'ecad-toolkit.document.v1',
         id: 'document-atomic-retained-alias',
-        modelSchema: { name: 'circuit-json', version: '0.0.446' },
+        modelSchema: { name: 'circuit-json', version: '0.0.575' },
         model: [],
         source: {
             format: 'fake',
@@ -739,7 +739,7 @@ test('asynchronous preparation reuses an immutable context without a transfer', 
     const document = structuredClone({
         schema: 'ecad-toolkit.document.v1',
         id: 'document-cooperative-context-reuse',
-        modelSchema: { name: 'circuit-json', version: '0.0.446' },
+        modelSchema: { name: 'circuit-json', version: '0.0.575' },
         model: [],
         source: {
             format: 'fake',
@@ -763,7 +763,7 @@ test('transferred structured-clone preparation chunks large immutable text accou
     const document = structuredClone({
         schema: 'ecad-toolkit.document.v1',
         id: 'document-cooperative-large-text',
-        modelSchema: { name: 'circuit-json', version: '0.0.446' },
+        modelSchema: { name: 'circuit-json', version: '0.0.575' },
         model: [],
         source: {
             format: 'fake',
@@ -819,7 +819,7 @@ test('exclusive structured-clone preparation yields while copying large binaries
     const document = structuredClone({
         schema: 'ecad-toolkit.document.v1',
         id: 'document-cooperative-large-binary',
-        modelSchema: { name: 'circuit-json', version: '0.0.446' },
+        modelSchema: { name: 'circuit-json', version: '0.0.575' },
         model: [],
         source: {
             format: 'fake',
@@ -854,7 +854,7 @@ test('large Map normalization avoids whole-array key scans', async () => {
     const document = structuredClone({
         schema: 'ecad-toolkit.document.v1',
         id: 'document-cooperative-map-result',
-        modelSchema: { name: 'circuit-json', version: '0.0.446' },
+        modelSchema: { name: 'circuit-json', version: '0.0.575' },
         model: [],
         source: {
             format: 'fake',
@@ -897,7 +897,7 @@ test('exclusive structured-clone preparation yields inside large Map iteration',
     const document = structuredClone({
         schema: 'ecad-toolkit.document.v1',
         id: 'document-cooperative-large-map',
-        modelSchema: { name: 'circuit-json', version: '0.0.446' },
+        modelSchema: { name: 'circuit-json', version: '0.0.575' },
         model: [],
         source: {
             format: 'fake',
@@ -933,7 +933,7 @@ test('exclusive structured-clone preparation yields inside large Set iteration',
     const document = structuredClone({
         schema: 'ecad-toolkit.document.v1',
         id: 'document-cooperative-large-set',
-        modelSchema: { name: 'circuit-json', version: '0.0.446' },
+        modelSchema: { name: 'circuit-json', version: '0.0.575' },
         model: [],
         source: {
             format: 'fake',

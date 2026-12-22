@@ -1,16 +1,7 @@
+import { CircuitJsonCopperLayers } from '../CircuitJsonCopperLayers.mjs'
 import { CircuitJsonUnits } from '../CircuitJsonUnits.mjs'
 import { CircuitJsonSchematicTableNormalizer } from './CircuitJsonSchematicTableNormalizer.mjs'
 
-const VISIBLE_LAYERS = new Set([
-    'top',
-    'bottom',
-    'inner1',
-    'inner2',
-    'inner3',
-    'inner4',
-    'inner5',
-    'inner6'
-])
 const EMPTY_LIST = Object.freeze([])
 const UPSTREAM_SUPPLIERS = new Set([
     'jlcpcb',
@@ -583,7 +574,7 @@ export class CircuitJsonLegacyNormalizer {
         const text = String(value ?? '')
             .trim()
             .toLowerCase()
-        if (VISIBLE_LAYERS.has(text)) return text
+        if (CircuitJsonCopperLayers.has(text)) return text
         if (text === '1') return 'top'
         if (text === '32') return 'bottom'
         return /bottom|back|^b[._-]/u.test(text) ? 'bottom' : 'top'

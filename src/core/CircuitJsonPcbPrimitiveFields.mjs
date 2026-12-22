@@ -1,3 +1,4 @@
+import { CircuitJsonCopperLayers } from './CircuitJsonCopperLayers.mjs'
 import { CircuitJsonIndexer } from './CircuitJsonIndexer.mjs'
 import { CircuitJsonUnits } from './CircuitJsonUnits.mjs'
 import { CircuitJsonPcbPrimitiveGeometry } from './CircuitJsonPcbPrimitiveGeometry.mjs'
@@ -73,21 +74,21 @@ export class CircuitJsonPcbPrimitiveFields {
                 Math.max(
                     1,
                     Math.min(
-                        8,
+                        CircuitJsonCopperLayers.maximumCount,
                         Math.round(
                             CircuitJsonUnits.length(board?.num_layers, 4)
                         )
                     )
                 )
             )
-            if (declaredCount === 8) break
+            if (declaredCount === CircuitJsonCopperLayers.maximumCount) break
         }
         const observed =
             CircuitJsonPcbPrimitiveFields.#observedCopperLayers(primitives)
-        const maximumInner = [...observed].reduce((maximum, layer) => {
-            const match = /^inner([1-6])$/u.exec(layer)
-            return match ? Math.max(maximum, Number(match[1])) : maximum
-        }, 0)
+        const maximumInner = Math.max(
+            0,
+            ...[...observed].map(CircuitJsonCopperLayers.innerPlace)
+        )
         const count = Math.max(
             declaredCount,
             maximumInner ? maximumInner + 2 : 1,
@@ -137,7 +138,7 @@ export class CircuitJsonPcbPrimitiveFields {
             ]
             for (const candidate of candidates) {
                 const layer = CircuitJsonPcbPrimitiveFields.layer(candidate)
-                if (/^(?:top|bottom|inner[1-6])$/u.test(layer)) {
+                if (CircuitJsonCopperLayers.has(layer)) {
                     result.add(layer)
                 }
             }

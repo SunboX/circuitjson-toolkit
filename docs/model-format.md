@@ -6,7 +6,7 @@ all ECAD toolkits return the same top-level shape.
 
 ## CircuitJSON model
 
-`DocumentResult.model` is an immutable array of CircuitJSON `0.0.446`
+`DocumentResult.model` is an immutable array of CircuitJSON `0.0.575`
 elements:
 
 ```json
@@ -27,7 +27,21 @@ field contract. Source toolkits may not add private element types, hidden
 renderer graphs, array expando properties, or native records to this model.
 
 Acceptance is defined over the serialized input contract of the pinned
-`circuit-json@0.0.446` union. The browser runtime is generated from that union
+`circuit-json@0.0.575` union and of every published version since `0.0.446`.
+Files do not name the version they were written with, and files written between
+two versions mix the rules of both. The versions are therefore merged field by
+field:
+
+- A field is required only if every version requires it.
+- Values, variants, and limits of all versions are accepted.
+- A field that one version does not know may be missing or hold anything in the
+  element types that version does know, because that version accepts it so.
+- Fields that no version knows are accepted, also in the element types the
+  current version closes to them.
+
+`spec/circuitjson-schema-snapshot.json` lists as `uncheckedRules` where upstream
+has a rule between fields, or on a converted length, that the runtime does not
+repeat. The browser runtime is generated from the merged contract
 at development time and preserves required fields, unions, refinements,
 pipelines, and transform rejection boundaries. Upstream random default IDs are
 not materialized because doing so would make identical input nondeterministic;
@@ -45,7 +59,7 @@ an omitted random identity instead produces the
     id: 'document-...',
     modelSchema: {
         name: 'circuit-json',
-        version: '0.0.446'
+        version: '0.0.575'
     },
     model: [],
     source: {

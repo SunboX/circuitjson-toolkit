@@ -6,6 +6,7 @@ import { z } from 'zod'
 
 import { any_circuit_element as upstreamElement } from 'circuit-json'
 
+import { CircuitJsonUpstreamContractMerger } from '../scripts/CircuitJsonUpstreamContractMerger.mjs'
 import { CircuitJsonUpstreamSchemaCompiler } from '../scripts/CircuitJsonUpstreamSchemaCompiler.mjs'
 import { CircuitJsonDocument } from '../src/core/CircuitJsonDocument.mjs'
 import {
@@ -28,6 +29,11 @@ function upstreamAccepts(value) {
     } catch {
         return false
     }
+}
+
+/** @param {string} file Repository file. @returns {Promise<any>} Parsed JSON. */
+async function readJson(file) {
+    return JSON.parse(await readFile(new URL(file, repositoryRoot), 'utf8'))
 }
 
 /** @returns {Record<string, any>} Generated browser contract body. */
@@ -75,6 +81,26 @@ function sample(schema) {
             }
             if (definition.checks.some((check) => check.kind === 'datetime')) {
                 return '2026-07-11T00:00:00Z'
+            }
+            if (definition.checks.some((check) => check.kind === 'date')) {
+                return '2026-07-11'
+            }
+            if (definition.checks.some((check) => check.kind === 'url')) {
+                return 'https://example.test/value'
+            }
+            const pattern = definition.checks.find(
+                (check) => check.kind === 'regex'
+            )?.regex
+            if (pattern) {
+                const match = [
+                    '5V',
+                    '#aabbcc',
+                    'EUR',
+                    'DE',
+                    'a'.repeat(64)
+                ].find((text) => pattern.test(text))
+                assert.ok(match, `no sample for ${pattern}`)
+                return match
             }
             return 'value'
         }
@@ -134,7 +160,11 @@ function sample(schema) {
         }
         case 'ZodPipeline': {
             const value = sample(definition.in)
-            return value === OMIT ? 0.5 : value
+            if (value === OMIT) {
+                return schema.safeParse(undefined).success ? OMIT : 0.5
+            }
+            if (schema.safeParse(value).success) return value
+            return definition.out._def.typeName === 'ZodNumber' ? 1 : 5
         }
         case 'ZodNever':
             throw new Error('ZodNever has no sample.')
@@ -174,17 +204,26 @@ function requiredKeys(schema) {
         .map(([key]) => key)
 }
 
-test('generated validator matches pinned upstream across every schema leaf', () => {
+test('generated validator accepts every element the pinned upstream accepts', async () => {
+    const { uncheckedRules } = await readJson(
+        'spec/circuitjson-schema-snapshot.json'
+    )
+    const unchecked = new Set(uncheckedRules.map((rule) => rule.split('.')[0]))
     const leaves = elementLeaves(upstreamElement)
-    assert.equal(leaves.length > 100, true)
+    assert.equal(leaves.length > 300, true)
+    let rejected = 0
 
     for (const [index, leaf] of leaves.entries()) {
         const valid = refinedSample(sample(leaf))
-        const upstreamValid = upstreamElement.safeParse(valid).success
-        assert.equal(upstreamValid, true, `upstream leaf ${index}`)
+        // A sample breaks at most a rule the contract lists as unchecked.
+        assert.equal(
+            upstreamAccepts(valid) || unchecked.has(valid.type),
+            true,
+            `upstream leaf ${index}: ${valid.type}`
+        )
         assert.equal(
             CircuitJsonDocument.isElement(valid),
-            upstreamValid,
+            true,
             `local leaf ${index}: ${valid.type}`
         )
 
@@ -192,10 +231,48 @@ test('generated validator matches pinned upstream across every schema leaf', () 
         if (!required) continue
         const invalid = structuredClone(valid)
         delete invalid[required]
+        if (!CircuitJsonDocument.isElement(invalid)) {
+            rejected += 1
+            assert.equal(
+                upstreamAccepts(invalid),
+                false,
+                `required ${invalid.type}.${required}`
+            )
+        }
+    }
+    assert.equal(rejected > 250, true, `${rejected} rejected`)
+})
+
+test('generated validator repeats the text and number checks of the pinned upstream', () => {
+    const samples = new Map(
+        elementLeaves(upstreamElement).map((leaf) => {
+            const value = refinedSample(sample(leaf))
+            return [value.type, value]
+        })
+    )
+    // Upstream requires a picture and its description beside the logo link.
+    const document = {
+        ...samples.get('datasheet_document'),
+        logo_src: 'logo.svg',
+        logo_alt: 'Logo'
+    }
+    const datasheet = samples.get('source_datasheet')
+    const url = 'https://example.test/a.pdf'
+    const cases = [
+        [{ ...document, date: '2026-02-28' }, true],
+        [{ ...document, date: '2026-02-30' }, false],
+        [{ ...document, logo_href: 'https://example.test/logo' }, true],
+        [{ ...document, logo_href: 'ftp://example.test/logo' }, false],
+        [{ ...document, logo_href: 'logo' }, false],
+        [{ ...datasheet, datasheet_pdf_urls: [url] }, true],
+        [{ ...datasheet, datasheet_pdf_urls: ['a.pdf'] }, false]
+    ]
+    for (const [value, accepted] of cases) {
+        assert.equal(upstreamAccepts(value), accepted, JSON.stringify(value))
         assert.equal(
-            CircuitJsonDocument.isElement(invalid),
-            upstreamElement.safeParse(invalid).success,
-            `required ${invalid.type}.${required}`
+            CircuitJsonDocument.isElement(value),
+            accepted,
+            JSON.stringify(value)
         )
     }
 })
@@ -249,20 +326,28 @@ test('generated validator preserves upstream transform rejection boundaries', ()
     assert.equal(CircuitJsonDocument.isElement(accepted), true)
 })
 
-test('generated contract exactly matches a fresh compile of the pinned union', async () => {
-    const compiled = CircuitJsonUpstreamSchemaCompiler.compile(upstreamElement)
-    const source = JSON.parse(
-        await readFile(
-            new URL('spec/circuitjson-schema-source.json', repositoryRoot),
-            'utf8'
-        )
+test('generated contract exactly matches the pinned union merged with the earlier versions', async () => {
+    const history = await readJson('scripts/circuit-json-history.json')
+    const source = await readJson('spec/circuitjson-schema-source.json')
+    const merged = CircuitJsonUpstreamContractMerger.merge(
+        CircuitJsonUpstreamSchemaCompiler.compile(upstreamElement),
+        history.contract
     )
 
     assert.equal(
-        CircuitJsonUpstreamSchemaCompiler.checksum(compiled),
+        CircuitJsonUpstreamSchemaCompiler.checksum(merged),
         source.contractSha256
     )
-    assert.deepEqual(generatedContract(), compiled)
+    // A second pass finds nothing the merged contract does not cover yet.
+    assert.deepEqual(
+        CircuitJsonUpstreamContractMerger.merge(merged, history.contract),
+        merged
+    )
+    const { uncheckedRules, ...runtime } = merged
+    assert.equal(uncheckedRules.length > 0, true)
+    assert.deepEqual(generatedContract(), runtime)
+    assert.equal(history.versions[0].version, '0.0.446')
+    assert.equal(source.earlierVersions.count, history.versions.length)
 })
 
 test('schema check mode verifies drift without writing generated artifacts', async () => {

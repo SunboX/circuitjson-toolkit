@@ -15,7 +15,8 @@ npm run check:browser-dependencies
 ```
 
 `sync:schema -- --check` recompiles the complete element union from the pinned
-development dependency `circuit-json@0.0.446` and compares its contract hash,
+development dependency `circuit-json@0.0.575`, merges it with
+`scripts/circuit-json-history.json`, and compares its contract hash,
 schema snapshot, provenance, and browser-neutral generated validator with the
 checked-in artifacts. Check mode is read-only. It also preserves upstream
 transform rejection boundaries, including malformed SI-unit strings that the

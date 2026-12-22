@@ -129,7 +129,7 @@ test(
                         Object.setPrototypeOf(buffer, null)
                         const value = {
                             schema: 'ecad-toolkit.document.v1', id: 'fake',
-                            modelSchema: {name: 'circuit-json', version: '0.0.446'}, model: [],
+                            modelSchema: {name: 'circuit-json', version: '0.0.575'}, model: [],
                             source: {format: 'circuitjson', fileName: 'fake.json', fileType: 'json'},
                             extensions: {fake: {rows, buffer}}, assets: [], diagnostics: [], statistics: {}
                         }

@@ -138,7 +138,7 @@ test('generated schema contract proves exact pinned upstream provenance', async 
     )
 
     assert.equal(source.package, 'circuit-json')
-    assert.equal(source.version, '0.0.446')
+    assert.equal(source.version, '0.0.575')
     assert.match(source.integrity, /^sha512-/u)
     assert.match(source.distributionSha256, /^[a-f0-9]{64}$/u)
     assert.match(source.contractSha256, /^[a-f0-9]{64}$/u)

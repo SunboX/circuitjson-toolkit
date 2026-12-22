@@ -69,7 +69,7 @@ Parser calls use an input record:
 {
     schema: 'ecad-toolkit.document.v1',
     id: 'document-...',
-    modelSchema: { name: 'circuit-json', version: '0.0.446' },
+    modelSchema: { name: 'circuit-json', version: '0.0.575' },
     model: [],
     source: { format: 'circuitjson', fileName: 'board.json', fileType: 'circuitjson' },
     extensions: {},
@@ -243,10 +243,11 @@ default copy-on-write call preserves the exact input and element identities
 when no projection is needed. `{ owned: true }` may update a toolkit-owned
 mutable model in place before its single validation/proof pass.
 
-The canonical union is the pinned upstream schema plus the source-neutral
-`schematic_image` and `schematic_sheet_symbol` contracts. Use
+The canonical union is the pinned upstream schema, merged with its earlier
+versions, plus the source-neutral `schematic_image` and
+`schematic_sheet_symbol` contracts. Use
 `CircuitJsonElementValidator.knownElementTypes()` for the exact upstream
-snapshot, `canonicalElementTypes()` for all accepted types, and
+types, `canonicalElementTypes()` for all accepted types, and
 `extensionElementTypes()` for the toolkit-owned additions.
 
 Pinned PCB text rows may also retain the validated source-fidelity fields

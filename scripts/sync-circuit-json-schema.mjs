@@ -6,6 +6,7 @@ import { format } from 'prettier'
 
 import { any_circuit_element as upstreamElement } from 'circuit-json'
 
+import { CircuitJsonUpstreamContractMerger } from './CircuitJsonUpstreamContractMerger.mjs'
 import { CircuitJsonUpstreamSchemaCompiler } from './CircuitJsonUpstreamSchemaCompiler.mjs'
 import {
     BaselineProvenance,
@@ -13,7 +14,8 @@ import {
 } from './BaselineArtifacts.mjs'
 
 const REFERENCE_PACKAGE = 'circuit-json'
-const REFERENCE_VERSION = '0.0.446'
+const REFERENCE_VERSION = '0.0.575'
+const HISTORY_FILE = 'scripts/circuit-json-history.json'
 const DISTRIBUTION_FILE = 'dist/index.mjs'
 const COMPILER_DEPENDENCIES = Object.freeze([
     Object.freeze({
@@ -139,7 +141,20 @@ async function buildCircuitJsonSchemaArtifacts() {
             compilerDependencyProvenance(lock, dependency)
         )
     )
-    const contract = CircuitJsonUpstreamSchemaCompiler.compile(upstreamElement)
+    // Files name no version of the format, so earlier versions stay readable.
+    const history = await readJson(HISTORY_FILE)
+    const contract = CircuitJsonUpstreamContractMerger.merge(
+        CircuitJsonUpstreamSchemaCompiler.compile(upstreamElement),
+        history.contract
+    )
+    const earlierVersions = {
+        first: history.versions[0].version,
+        last: history.versions.at(-1).version,
+        count: history.versions.length,
+        contractSha256: CircuitJsonUpstreamSchemaCompiler.checksum(
+            history.contract
+        )
+    }
     const contractSha256 = CircuitJsonUpstreamSchemaCompiler.checksum(contract)
     const distributionSha256 = sha256(distribution)
     const source = {
@@ -149,6 +164,7 @@ async function buildCircuitJsonSchemaArtifacts() {
         distributionFile: DISTRIBUTION_FILE,
         distributionSha256,
         contractSha256,
+        earlierVersions,
         compilerDependencies,
         sourceUrl: `https://www.npmjs.com/package/${REFERENCE_PACKAGE}/v/${REFERENCE_VERSION}`,
         license: referencePackage.license
@@ -160,7 +176,8 @@ async function buildCircuitJsonSchemaArtifacts() {
         contractSha256,
         elementTypes: contract.elementTypes,
         idFieldExceptions: contract.idFieldExceptions,
-        variantSets: contract.variantSets
+        variantSets: contract.variantSets,
+        uncheckedRules: contract.uncheckedRules
     }
     const generatedProvenance = {
         package: REFERENCE_PACKAGE,
@@ -169,6 +186,7 @@ async function buildCircuitJsonSchemaArtifacts() {
         distributionFile: DISTRIBUTION_FILE,
         distributionSha256,
         contractSha256,
+        earlierVersions,
         compilerDependencies
     }
     const generatedSource = CircuitJsonUpstreamSchemaCompiler.moduleSource(

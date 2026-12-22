@@ -32,7 +32,7 @@ test('DocumentResult creates the canonical clone-safe envelope', () => {
     assert.equal(result.schema, 'ecad-toolkit.document.v1')
     assert.deepEqual(result.modelSchema, {
         name: 'circuit-json',
-        version: '0.0.446'
+        version: '0.0.575'
     })
     assert.equal(result.model, model)
     assert.deepEqual(result.source, {

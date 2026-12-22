@@ -33,7 +33,7 @@ test('convergence baselines identify immutable source versions and primary cases
     const benchmark = await readJson('benchmarks/baseline-v1.0.17.json')
     const provenance = await readJson('spec/baseline-provenance-v1.0.17.json')
     assert.equal(source.package, 'circuit-json')
-    assert.equal(source.version, '0.0.446')
+    assert.equal(source.version, '0.0.575')
     assert.equal(api.packageVersion, '1.0.17')
     assert.deepEqual(api.provenance, REQUIRED_PROVENANCE)
     assert.deepEqual(benchmark.provenance, REQUIRED_PROVENANCE)

@@ -2,7 +2,11 @@ import { CIRCUIT_JSON_UPSTREAM_SCHEMAS } from './CircuitJsonUpstreamSchema.mjs'
 import { CircuitJsonToolkitElementSchema } from './CircuitJsonToolkitElementSchema.mjs'
 
 const DATETIME_PATTERNS = new Map()
+const TEXT_PATTERNS = new Map()
 const OBJECT_KEYS = new WeakMap()
+const NUMBER_CHECKS = new Set(['min', 'max', 'int', 'finite', 'mul'])
+const DATE_PATTERN =
+    '((\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-((0[13578]|1[02])-(0[1-9]|[12]\\d|3[01])|(0[469]|11)-(0[1-9]|[12]\\d|30)|(02)-(0[1-9]|1\\d|2[0-8])))'
 
 /**
  * Validates safe plain-data values against the generated upstream contract.
@@ -149,7 +153,7 @@ export class CircuitJsonUpstreamValidator {
             return CircuitJsonUpstreamValidator.#tuple(node[1], value)
         }
         if (tag === 'o') {
-            return CircuitJsonUpstreamValidator.#object(node[1], value)
+            return CircuitJsonUpstreamValidator.#object(node, value)
         }
         if (tag === 'r') {
             return CircuitJsonUpstreamValidator.#record(node, value)
@@ -165,6 +169,14 @@ export class CircuitJsonUpstreamValidator {
         if (tag === 'p') {
             return CircuitJsonUpstreamValidator.#percentagePipeline(node, value)
         }
+        if (tag === 'P') {
+            // Text with a unit is converted upstream before the second check.
+            return (
+                CircuitJsonUpstreamValidator.#matches(node[1], value) &&
+                (typeof value !== node[3] ||
+                    CircuitJsonUpstreamValidator.#matches(node[2], value))
+            )
+        }
         if (tag === 'c') {
             return CircuitJsonUpstreamValidator.#custom(node, value)
         }
@@ -174,22 +186,55 @@ export class CircuitJsonUpstreamValidator {
     /** @param {any[]} checks String checks. @param {unknown} value Candidate. @returns {boolean} */
     static #string(checks, value) {
         if (typeof value !== 'string') return false
+        let text = value
         for (const check of checks) {
-            if (check[0] === 'end') {
-                if (!value.endsWith(check[1])) return false
-                continue
+            if (check[0] === 'trim') {
+                text = text.trim()
+            } else if (!CircuitJsonUpstreamValidator.#textCheck(check, text)) {
+                return false
             }
-            if (check[0] === 'dt') {
-                if (
-                    !CircuitJsonUpstreamValidator.#datetime(check).test(value)
-                ) {
-                    return false
-                }
-                continue
-            }
-            return false
         }
         return true
+    }
+
+    /** @param {any[]} check String check. @param {string} text Text. @returns {boolean} */
+    static #textCheck(check, text) {
+        const [kind, argument, flags] = check
+        if (kind === 'end') return text.endsWith(argument)
+        if (kind === 'min') return text.length >= argument
+        if (kind === 'max') return text.length <= argument
+        if (kind === 'dt') {
+            return CircuitJsonUpstreamValidator.#datetime(check).test(text)
+        }
+        if (kind === 'date') {
+            return CircuitJsonUpstreamValidator.#pattern(
+                `^${DATE_PATTERN}$`
+            ).test(text)
+        }
+        if (kind === 're') {
+            return CircuitJsonUpstreamValidator.#pattern(argument, flags).test(
+                text
+            )
+        }
+        if (kind === 'url') {
+            try {
+                return Boolean(new URL(text))
+            } catch {
+                return false
+            }
+        }
+        return false
+    }
+
+    /** @param {string} source Pattern source. @param {string} [flags] Pattern flags. @returns {RegExp} */
+    static #pattern(source, flags = '') {
+        const key = `${flags}/${source}`
+        let pattern = TEXT_PATTERNS.get(key)
+        if (!pattern) {
+            pattern = new RegExp(source, flags)
+            TEXT_PATTERNS.set(key, pattern)
+        }
+        return pattern
     }
 
     /** @param {any[]} checks Number checks. @param {unknown} value Candidate. @returns {boolean} */
@@ -208,9 +253,36 @@ export class CircuitJsonUpstreamValidator {
             ) {
                 return false
             }
-            if (kind !== 'min' && kind !== 'max') return false
+            if (kind === 'int' && !Number.isInteger(value)) return false
+            if (kind === 'finite' && !Number.isFinite(value)) return false
+            if (
+                kind === 'mul' &&
+                !CircuitJsonUpstreamValidator.#isMultiple(value, limit)
+            ) {
+                return false
+            }
+            if (!NUMBER_CHECKS.has(kind)) return false
         }
         return true
+    }
+
+    /**
+     * Tests divisibility on whole numbers, as decimal steps have no exact
+     * binary form.
+     * @param {number} value Candidate.
+     * @param {number} step Required step.
+     * @returns {boolean} Whether the value is a multiple of the step.
+     */
+    static #isMultiple(value, step) {
+        const decimals = Math.max(
+            ...[value, step].map(
+                (number) => (String(number).split('.')[1] ?? '').length
+            )
+        )
+        const [dividend, divisor] = [value, step].map((number) =>
+            Number.parseInt(number.toFixed(decimals).replace('.', ''), 10)
+        )
+        return dividend % divisor === 0
     }
 
     /** @param {any[]} node Array node. @param {unknown} value Candidate. @returns {boolean} */
@@ -246,8 +318,9 @@ export class CircuitJsonUpstreamValidator {
         return true
     }
 
-    /** @param {Record<string, any>} properties Property schemas. @param {unknown} value Candidate. @returns {boolean} */
-    static #object(properties, value) {
+    /** @param {any[]} node Object node. @param {unknown} value Candidate. @returns {boolean} */
+    static #object(node, value) {
+        const properties = node[1]
         if (!value || typeof value !== 'object' || Array.isArray(value)) {
             return false
         }
@@ -269,6 +342,16 @@ export class CircuitJsonUpstreamValidator {
             const field = present ? value[key] : undefined
             if (!CircuitJsonUpstreamValidator.#matches(fieldSchema, field)) {
                 return false
+            }
+        }
+        if (node.length > 2) {
+            for (const [key, field] of Object.entries(value)) {
+                if (
+                    !Object.hasOwn(properties, key) &&
+                    !CircuitJsonUpstreamValidator.#matches(node[2], field)
+                ) {
+                    return false
+                }
             }
         }
         return true
@@ -408,15 +491,15 @@ export class CircuitJsonUpstreamValidator {
         const key = check.slice(1).join(':')
         if (DATETIME_PATTERNS.has(key)) return DATETIME_PATTERNS.get(key)
         const [, precision, offset, local] = check
-        const date =
-            '((\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-((0[13578]|1[02])-(0[1-9]|[12]\\d|3[01])|(0[469]|11)-(0[1-9]|[12]\\d|30)|(02)-(0[1-9]|1\\d|2[0-8])))'
         let seconds = '[0-5]\\d'
         if (precision) seconds += `\\.\\d{${precision}}`
         else if (precision === null) seconds += '(\\.\\d+)?'
         const time = `([01]\\d|2[0-3]):[0-5]\\d(:${seconds})${precision ? '+' : '?'}`
         const zones = [local ? 'Z?' : 'Z']
         if (offset) zones.push('([+-]\\d{2}:?\\d{2})')
-        const pattern = new RegExp(`^${date}T${time}(${zones.join('|')})$`)
+        const pattern = new RegExp(
+            `^${DATE_PATTERN}T${time}(${zones.join('|')})$`
+        )
         DATETIME_PATTERNS.set(key, pattern)
         return pattern
     }

@@ -9,7 +9,10 @@ SPDX-License-Identifier: CC-BY-SA-4.0
 
 The canonical serialized-input contract is compiled at development time from
 the complete `any_circuit_element` union exported by
-`circuit-json@0.0.446`. `package-lock.json` pins the npm integrity, and
+`circuit-json@0.0.575`, merged with the contracts of all published versions
+from `0.0.446` on. `scripts/circuit-json-history.json` holds the merged
+contract of those earlier versions with the npm integrity of each; `npm run
+capture:schema-history` rebuilds it from npm. `package-lock.json` pins the npm integrity, and
 `spec/circuitjson-schema-source.json` records that integrity together with the
 distributed module SHA-256 and compiled contract SHA-256. The generated
 `src/core/CircuitJsonUpstreamSchema.mjs` contains only browser-neutral data and
@@ -23,8 +26,10 @@ distribution entry file, and that file's SHA-256. The lock integrity covers the
 complete published tarball; the distribution hash makes the exact local entry
 bytes independently visible.
 
-The compiler preserves the pinned union's object, union, refinement, pipeline,
-and transform acceptance behavior. In particular, the indirect development
+The compiler preserves the pinned union's object, union, pipeline, and
+transform acceptance behavior. Refinements are upstream code: those of the
+simulation probes and traces are repeated, all others are listed as
+`uncheckedRules` in the schema snapshot. In particular, the indirect development
 dependency `format-si-unit@0.0.7` can throw for malformed SI strings; the
 generated validator represents that rejection boundary without executing the
 upstream transform or materializing its output. `npm run sync:schema --

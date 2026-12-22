@@ -1,6 +1,6 @@
 {
     "name": "circuitjson-toolkit",
-    "version": "1.4.16",
+    "version": "1.4.17",
     "description": "Canonical CircuitJSON parsing, project, rendering, query, manufacturing, simulation, and scene contracts",
     "keywords": [
         "circuitjson",
@@ -69,6 +69,7 @@
         "docs/release-notes-v1.4.14.md",
         "docs/release-notes-v1.4.15.md",
         "docs/release-notes-v1.4.16.md",
+        "docs/release-notes-v1.4.17.md",
         "docs/testing.md",
         "spec",
         "LICENSE",
@@ -85,6 +86,7 @@
         "format": "prettier --write .",
         "check:format": "prettier --check .",
         "sync:schema": "node scripts/sync-circuit-json-schema.mjs",
+        "capture:schema-history": "node scripts/capture-circuit-json-history.mjs",
         "sync:migration": "node scripts/generate-migration-doc.mjs",
         "capture:api": "node scripts/capture-api-baseline.mjs",
         "check:features": "node scripts/check-feature-preservation.mjs",
@@ -93,7 +95,7 @@
         "benchmark": "node --expose-gc scripts/run-benchmarks.mjs --compare benchmarks/baseline-v1.0.17.json"
     },
     "devDependencies": {
-        "circuit-json": "0.0.446",
+        "circuit-json": "0.0.575",
         "format-si-unit": "0.0.7",
         "prettier": "^3.4.2",
         "zod": "3.25.76"
