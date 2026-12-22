@@ -1,7 +1,9 @@
+import { CircuitJsonPcbRowConventions } from '../core/CircuitJsonPcbRowConventions.mjs'
 import { PcbInteractionPrimitiveModel } from '../core/PcbInteractionPrimitiveModel.mjs'
 import { PcbRenderPlan } from '../core/rendering/PcbRenderPlan.mjs'
 import { CanonicalSvgDocument } from '../core/rendering/CanonicalSvgDocument.mjs'
 import { CircuitJsonPcbBoardSvgRenderer } from './CircuitJsonPcbBoardSvgRenderer.mjs'
+import { CircuitJsonPcbDisplayModel } from './CircuitJsonPcbDisplayModel.mjs'
 import { CircuitJsonPcbPrimitiveAttributeRenderer } from './CircuitJsonPcbPrimitiveAttributeRenderer.mjs'
 import { CircuitJsonPcbViaSvgRenderer } from './CircuitJsonPcbViaSvgRenderer.mjs'
 import { SafeXmlText } from './SafeXmlText.mjs'
@@ -16,9 +18,9 @@ export class CircuitJsonPcbSvgRenderer {
      * @returns {string}
      */
     static render(documentModel, options = {}) {
-        const side = options.side === 'bottom' ? 'bottom' : 'top'
-        const model = PcbInteractionPrimitiveModel.build(documentModel)
-        return CircuitJsonPcbSvgRenderer.#renderModel(model, side)
+        return CircuitJsonPcbSvgRenderer.renderSides(documentModel, [
+            options.side
+        ])[0]
     }
 
     /**
@@ -29,11 +31,13 @@ export class CircuitJsonPcbSvgRenderer {
      */
     static renderSides(documentModel, sides = ['top', 'bottom']) {
         const model = PcbInteractionPrimitiveModel.build(documentModel)
+        const yAxis = CircuitJsonPcbRowConventions.yAxis(documentModel)
         const requested = Array.isArray(sides) ? sides : [sides]
         return requested.map((side) =>
             CircuitJsonPcbSvgRenderer.#renderModel(
                 model,
-                side === 'bottom' ? 'bottom' : 'top'
+                side === 'bottom' ? 'bottom' : 'top',
+                yAxis
             )
         )
     }
@@ -53,7 +57,8 @@ export class CircuitJsonPcbSvgRenderer {
         return CanonicalSvgDocument.decorate(
             CircuitJsonPcbSvgRenderer.#renderModel(
                 PcbRenderPlan.modelForLayers(plan, layerIds),
-                plan.side
+                plan.side,
+                plan.yAxis
             ),
             plan.svg
         )
@@ -61,18 +66,23 @@ export class CircuitJsonPcbSvgRenderer {
 
     /**
      * Wraps one prepared primitive model in the stable SVG document.
-     * @param {Record<string, any>} model Prepared primitive model.
+     * @param {Record<string, any>} boardModel Prepared primitive model.
      * @param {'top' | 'bottom'} side Active side.
+     * @param {'up' | 'down'} yAxis Direction in which the board counts `y`.
      * @returns {string} SVG markup.
      */
-    static #renderModel(model, side) {
+    static #renderModel(boardModel, side, yAxis) {
+        const ySum = CircuitJsonPcbDisplayModel.ySum(boardModel, yAxis)
+        const model = CircuitJsonPcbDisplayModel.build(boardModel, ySum)
         const viewBox = CircuitJsonPcbSvgRenderer.#viewBox(model.bounds)
         return (
             '<svg class="pcb-svg pcb-svg--app-palette pcb-svg--circuitjson pcb-svg--' +
             side +
             '" xmlns="http://www.w3.org/2000/svg" role="img" viewBox="' +
             CircuitJsonPcbSvgRenderer.#formatViewBox(viewBox) +
-            '">' +
+            '"' +
+            CircuitJsonPcbDisplayModel.rootAttribute(ySum) +
+            '>' +
             CircuitJsonPcbBoardSvgRenderer.render(model) +
             CircuitJsonPcbSvgRenderer.#renderCopper(model, side) +
             CircuitJsonPcbSvgRenderer.#renderComponentLabels(model) +

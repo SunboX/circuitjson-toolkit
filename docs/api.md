@@ -754,6 +754,26 @@ source-unavailable.
 `CircuitJsonPcbSvgRenderer.renderSides(model, sides?)` is an extension-only
 migration helper that renders several sides after one legacy primitive build.
 
+### Direction of `y` in board drawings
+
+CircuitJSON counts `y` up, SVG counts it down. Since 1.4.13 the board renderers turn
+such boards over about the middle of their bounds. The root element states the sum
+of both values, so that `boardY = sum - drawnY`:
+
+```html
+<svg class="pcb-svg" viewBox="..." data-pcb-y-sum="40"></svg>
+```
+
+Documents of the KiCad and Altium Designer toolkits keep the axes of their source
+files, which count `y` down like SVG. They are recognized by the source format of the
+document or by `source_project_metadata.software_used_string`, are drawn as they
+count, and carry no such attribute.
+
+Primitive models, hits, selection bounds, and all other data stay in board
+coordinates. A host that maps the pointer to the board, or draws onto the picture,
+converts with the attribute. The upper edge of an area at `y` with height `h` is drawn
+at `sum - y - h`.
+
 ## Testing API
 
 `circuitjson-toolkit/testing` exports:

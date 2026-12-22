@@ -101,6 +101,10 @@ Version 1.4.12 tells the parts of a board apart that share a reference, such as
 logos or footprints without a number. See the
 [1.4.12 release notes](docs/release-notes-v1.4.12.md).
 
+Version 1.4.13 draws boards that count `y` up, as CircuitJSON defines it, with their
+north at the top. They were drawn upside down. See the
+[1.4.13 release notes](docs/release-notes-v1.4.13.md).
+
 Before 1.1.0:
 
 ```js

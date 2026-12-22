@@ -297,15 +297,20 @@ export class CircuitJsonBenchmarkSuite {
     }
 
     /**
-     * Renders every catalog-defined board side.
+     * Renders every catalog-defined board side in the axes of its rows.
      * @param {Record<string, any>} workload Workload descriptor.
      * @param {Record<string, any>} fixture Shared benchmark fixture.
      * @returns {number} Combined SVG byte-like length.
      */
     static #renderSides(workload, fixture) {
-        return CircuitJsonPcbSvgRenderer.renderSides(
+        const elements =
             fixture.runtimeValues[workload.source] ||
-                fixture.values[workload.source],
+            fixture.values[workload.source]
+
+        // The frozen baseline drew the rows as they count. A source that counts
+        // `y` down is still drawn that way, so both runs draw the same picture.
+        return CircuitJsonPcbSvgRenderer.renderSides(
+            { elements, source: { format: 'kicad' } },
             workload.sides
         ).reduce((length, svg) => length + svg.length, 0)
     }
