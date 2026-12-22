@@ -115,12 +115,30 @@ export class CircuitJsonPcbViaSvgRenderer {
             CircuitJsonPcbViaSvgRenderer.#formatNumber(height) +
             '" rx="' +
             CircuitJsonPcbViaSvgRenderer.#formatNumber(
-                normalizedShape === 'pill' ? Math.min(width, height) / 2 : 0
+                CircuitJsonPcbViaSvgRenderer.#cornerRadius(
+                    primitive,
+                    normalizedShape,
+                    Math.min(width, height) / 2
+                )
             ) +
             '"' +
             CircuitJsonPcbViaSvgRenderer.#rotationAttribute(primitive) +
             '></rect>'
         )
+    }
+
+    /**
+     * Resolves the radius of the corners. Copper with a rectangular shape can
+     * state one, which ends at half of the shorter side.
+     * @param {object} primitive Via-like primitive, or its drill.
+     * @param {string} shape Shape name.
+     * @param {number} largest Half of the shorter side.
+     * @returns {number}
+     */
+    static #cornerRadius(primitive, shape, largest) {
+        if (shape === 'pill') return largest
+        const radius = Number(primitive.cornerRadius) || 0
+        return Math.max(0, Math.min(radius, largest))
     }
 
     /**
