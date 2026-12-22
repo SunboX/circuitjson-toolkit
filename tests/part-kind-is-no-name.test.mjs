@@ -170,3 +170,28 @@ test('placements state the same value as the BOM', () => {
         assert.equal(values[index], row.value)
     })
 })
+
+test('the library entry of a part is no manufacturer number', () => {
+    const parts = [
+        { library_reference: 'Made:RES' },
+        {
+            library_reference: 'Made:RES',
+            manufacturer_part_number: 'MADE-1'
+        }
+    ]
+
+    assert.deepEqual(
+        placed(parts).result.pickAndPlaceRows.map(
+            (row) => row.manufacturerPartNumber
+        ),
+        ['', 'MADE-1']
+    )
+    // The bill of materials still tells where a part without a number is from.
+    assert.deepEqual(
+        columns([...part('R1', parts[0], 'RES'), ...part('R2', parts[1])]),
+        [
+            ['R1', '', 'Made:RES'],
+            ['R2', '', 'MADE-1']
+        ]
+    )
+})

@@ -106,7 +106,7 @@ export class CircuitJsonBomBuilder {
     }
 
     /**
-     * Resolves manufacturer or catalog source text.
+     * Resolves manufacturer or catalog source text, or else the library entry.
      * @param {object} component Source component.
      * @returns {string}
      */
@@ -115,7 +115,8 @@ export class CircuitJsonBomBuilder {
             component.manufacturer_part_number,
             component.mpn,
             component.part_number,
-            component.supplier_part_number
+            component.supplier_part_number,
+            component.library_reference
         ])
     }
 
