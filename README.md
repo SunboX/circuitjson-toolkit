@@ -97,6 +97,10 @@ and memory, in both the uninterrupted and the cooperative path. Records of any
 width are accepted, and a document that is rebuilt keeps the containers it
 takes over. See the [1.4.11 release notes](docs/release-notes-v1.4.11.md).
 
+Version 1.4.12 tells the parts of a board apart that share a reference, such as
+logos or footprints without a number. See the
+[1.4.12 release notes](docs/release-notes-v1.4.12.md).
+
 Before 1.1.0:
 
 ```js

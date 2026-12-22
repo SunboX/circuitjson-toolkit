@@ -1,5 +1,6 @@
 import { CircuitJsonIndexer } from './CircuitJsonIndexer.mjs'
 import { CircuitJsonUnits } from './CircuitJsonUnits.mjs'
+import { CircuitJsonPcbComponentKeys } from './CircuitJsonPcbComponentKeys.mjs'
 import { CircuitJsonPcbPrimitiveGeometry } from './CircuitJsonPcbPrimitiveGeometry.mjs'
 import { CircuitJsonPcbPrimitiveOverlays } from './CircuitJsonPcbPrimitiveOverlays.mjs'
 import { CircuitJsonPcbPrimitiveArtwork } from './CircuitJsonPcbPrimitiveArtwork.mjs'
@@ -26,6 +27,30 @@ export class CircuitJsonPcbPrimitiveBuilder {
             documentModel,
             CircuitJsonPcbPrimitiveBuilder.buildInteraction(documentModel)
         )
+    }
+
+    /**
+     * Resolves the key and the shown reference of every PCB component, the
+     * way built primitives and components state them.
+     * @param {object[]} pcbComponents PCB component elements in document order.
+     * @param {object[]} [sourceComponents] Source component elements.
+     * @returns {{ key: string, reference: string }[]} One entry per PCB component, in the given order.
+     */
+    static resolveComponentKeys(pcbComponents, sourceComponents = []) {
+        return CircuitJsonPcbComponentKeys.resolve(
+            pcbComponents,
+            sourceComponents
+        )
+    }
+
+    /**
+     * Turns references into keys that occur once each, for hosts whose
+     * components are not CircuitJSON elements.
+     * @param {{ reference: string, id?: unknown }[]} parts Parts in document order.
+     * @returns {string[]} One key per part, in the given order.
+     */
+    static distinctComponentKeys(parts) {
+        return CircuitJsonPcbComponentKeys.distinct(parts)
     }
 
     /**
@@ -246,18 +271,6 @@ export class CircuitJsonPcbPrimitiveBuilder {
             index,
             'source_component'
         )
-        const sourceNames = new Map(
-            sourceRows.map((element) => [
-                String(element.source_component_id || '').trim(),
-                String(
-                    element.name ||
-                        element.reference ||
-                        element.designator ||
-                        element.source_component_id ||
-                        ''
-                ).trim()
-            ])
-        )
         const sourceMetadata = new Map(
             sourceRows.map((element) => [
                 String(element.source_component_id || '').trim(),
@@ -272,30 +285,25 @@ export class CircuitJsonPcbPrimitiveBuilder {
         )
         const rows = []
         const byPcbId = new Map()
-
-        for (const element of CircuitJsonPcbPrimitiveBuilder.#all(
+        const elements = CircuitJsonPcbPrimitiveBuilder.#all(
             index,
             'pcb_component'
-        )) {
+        )
+        const keys = CircuitJsonPcbComponentKeys.resolve(elements, sourceRows)
+
+        for (const element of elements) {
             const sourceId = String(element.source_component_id || '').trim()
             const pcbId = String(element.pcb_component_id || '').trim()
             const center = CircuitJsonPcbPrimitiveFields.center(element) || {
                 x: 0,
                 y: 0
             }
-            const componentKey = String(
-                sourceNames.get(sourceId) ||
-                    element.name ||
-                    element.reference ||
-                    element.designator ||
-                    pcbId ||
-                    'Component ' + (rows.length + 1)
-            ).trim()
+            const { key: componentKey, reference } = keys[rows.length]
             const source = sourceMetadata.get(sourceId) || {}
             const component = {
                 ...element,
                 componentKey,
-                designator: componentKey,
+                designator: reference,
                 key: componentKey,
                 pcbComponentId: pcbId,
                 sourceComponentId: sourceId,

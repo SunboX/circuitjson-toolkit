@@ -589,6 +589,20 @@ the common fields `elementId`, `primitiveId`, `kind`, `side`, `layerId`,
 `bounds`, `distance`, `componentId`, `componentKey`, `netName`, `groupIds`, and
 `source`.
 
+Since 1.4.12 every PCB component has a `componentKey` of its own. It is the
+reference as long as one component uses it, otherwise the `pcb_component_id`.
+The `designator` of a component stays the reference in both cases. Hosts get
+the same keys without building the primitives:
+
+- `CircuitJsonPcbPrimitiveBuilder.resolveComponentKeys(pcbComponents,
+sourceComponents?)` returns `{ key, reference }` for every component, in the
+  given order.
+- `CircuitJsonPcbPrimitiveBuilder.distinctComponentKeys(parts)` applies the
+  rule to parts of other models. Each part states `reference` and `id`. Parts
+  without an id, or with one that is taken, get a number: `M`, `M#2`, `M#3`.
+
+Both are methods of the retained class in `circuitjson-toolkit/extensions`.
+
 ### `index.pick(point, options?)`
 
 Returns the first exact hit or `null`.

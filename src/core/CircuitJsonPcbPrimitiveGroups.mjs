@@ -271,7 +271,7 @@ export class CircuitJsonPcbPrimitiveGroups {
                         targetType: 'component',
                         start: group.anchor,
                         end: { x: component.x, y: component.y },
-                        label: component.componentKey
+                        label: component.designator || component.componentKey
                     }
                 ]
             })
