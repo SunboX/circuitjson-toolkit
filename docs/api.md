@@ -774,6 +774,36 @@ coordinates. A host that maps the pointer to the board, or draws onto the pictur
 converts with the attribute. The upper edge of an area at `y` with height `h` is drawn
 at `sum - y - h`.
 
+### Direction of `y` in schematic drawings
+
+Since 1.4.14 `SchematicSvgRenderer` and `CircuitJsonSchematicSvgRenderer` turn sheets
+over that count `y` up. Documents of the KiCad and Altium Designer toolkits are
+recognized as for boards and drawn as they count. A turned drawing states
+`data-schematic-y-sum`, so that `sheetY = sum - drawnY`:
+
+```html
+<svg class="schematic-svg" viewBox="..." data-schematic-y-sum="0"></svg>
+```
+
+The sum is the height of a sheet that states its width and height, whose area runs from
+0 to that height. Any other sheet turns about its origin, and the sum is 0.
+
+- Positions and angles that count counter-clockwise (`ccw_rotation`, angles of arcs)
+  are turned over. An arc without a direction runs along growing angles.
+- `rotation` of texts and images turns clockwise on the page, whichever way `y`
+  counts, and stays as it is. Texts are never mirrored.
+- Anchors, sides, and facing directions describe the page as a reader sees it.
+- The rows of a table run down the page. The projection of legacy table cells follows
+  the direction in which the document counts.
+
+`CircuitJsonSchematicSvgRenderer.drawnRows(rows, sum)` returns rows at the places where
+the drawing shows them. A host that draws onto the picture passes the value of the
+attribute, or `null` for a drawing without it, which returns the rows unchanged.
+The input is not changed.
+
+`CircuitJsonSchematicSvgRenderer.render()` takes the option `yAxis` (`'up'` or
+`'down'`) for a prepared index that lacks the row naming its source.
+
 ## Testing API
 
 `circuitjson-toolkit/testing` exports:

@@ -105,6 +105,9 @@ Version 1.4.13 draws boards that count `y` up, as CircuitJSON defines it, with t
 north at the top. They were drawn upside down. See the
 [1.4.13 release notes](docs/release-notes-v1.4.13.md).
 
+Version 1.4.14 does the same for schematics: sheets that count `y` up are no longer
+drawn upside down. See the [1.4.14 release notes](docs/release-notes-v1.4.14.md).
+
 Before 1.1.0:
 
 ```js

@@ -1,4 +1,7 @@
 import { CircuitJsonUnits } from '../CircuitJsonUnits.mjs'
+import { CircuitJsonRowAxis } from './CircuitJsonRowAxis.mjs'
+
+const TABLE_TYPE = 'schematic_table'
 
 /**
  * Projects grid-addressed table cells onto upstream CircuitJSON geometry.
@@ -8,14 +11,20 @@ export class CircuitJsonSchematicTableNormalizer {
      * Normalizes every table cell in one model.
      * @param {object[]} rows Model rows.
      * @param {boolean} owned Whether rows may be mutated in place.
+     * @param {'up' | 'down'} [yAxis] Direction in which the rows count `y`.
      * @returns {boolean} Whether any cell changed.
      */
-    static normalize(rows, owned) {
+    static normalize(rows, owned, yAxis) {
+        const tableRows = rows.filter(
+            (row) => CircuitJsonRowAxis.ownData(row, 'type') === TABLE_TYPE
+        )
+        if (!tableRows.length) return false
+        // Table rows run down the page, whichever way `y` counts.
+        const axis = yAxis || CircuitJsonRowAxis.resolve(rows)
+        const down = axis === 'down' ? 1 : -1
         const tables = new Map()
-        for (let index = 0; index < rows.length; index += 1) {
-            const table = CircuitJsonSchematicTableNormalizer.#table(
-                rows[index]
-            )
+        for (const row of tableRows) {
+            const table = CircuitJsonSchematicTableNormalizer.#table(row, down)
             if (table) tables.set(table.id, table)
         }
         if (!tables.size) return false
@@ -58,11 +67,12 @@ export class CircuitJsonSchematicTableNormalizer {
     /**
      * Builds table grid offsets from one table row.
      * @param {unknown} row Table row candidate.
+     * @param {1 | -1} down Step of `y` for one unit down the page.
      * @returns {Record<string, any> | null} Table geometry.
      */
-    static #table(row) {
+    static #table(row, down) {
         const descriptors = CircuitJsonSchematicTableNormalizer.#record(row)
-        if (descriptors?.type?.value !== 'schematic_table') return null
+        if (descriptors?.type?.value !== TABLE_TYPE) return null
         const fields = CircuitJsonSchematicTableNormalizer.#fields(descriptors)
         const id = String(fields.schematic_table_id || '').trim()
         const columns = CircuitJsonSchematicTableNormalizer.#lengths(
@@ -87,11 +97,14 @@ export class CircuitJsonSchematicTableNormalizer {
                 width,
                 horizontal
             ),
-            y: CircuitJsonSchematicTableNormalizer.#anchorCoordinate(
-                anchor.y,
-                height,
-                vertical
-            ),
+            y:
+                down *
+                CircuitJsonSchematicTableNormalizer.#anchorCoordinate(
+                    down * anchor.y,
+                    height,
+                    vertical
+                ),
+            down,
             columns,
             rows,
             columnOffsets:
@@ -143,7 +156,7 @@ export class CircuitJsonSchematicTableNormalizer {
         )
         if (endRow < startRow || endColumn < startColumn) return null
         const x = table.x + table.columnOffsets[startColumn]
-        const y = table.y + table.rowOffsets[startRow]
+        const y = table.y + table.down * table.rowOffsets[startRow]
         const width =
             table.columnOffsets[endColumn + 1] -
             table.columnOffsets[startColumn]
@@ -154,7 +167,7 @@ export class CircuitJsonSchematicTableNormalizer {
             end_row_index: endRow,
             start_column_index: startColumn,
             end_column_index: endColumn,
-            center: { x: x + width / 2, y: y + height / 2 },
+            center: { x: x + width / 2, y: y + (table.down * height) / 2 },
             width,
             height
         }

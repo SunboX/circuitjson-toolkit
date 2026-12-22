@@ -18,11 +18,19 @@ const BODY_MARKUP =
 const LABEL_MARKUP =
     '<text class="schematic-sheet-symbol__label" x="10" y="10"' +
     ' text-anchor="middle" dominant-baseline="central">CHILD_BLOCK</text>'
+// Rows of a toolkit whose sheets count `y` down the page.
+const SOURCE = Object.freeze({
+    type: 'source_project_metadata',
+    software_used_string: 'KiCad'
+})
 const RENDERERS = Object.freeze([
-    ['SchematicSvgRenderer', (model) => SchematicSvgRenderer.render(model)],
+    [
+        'SchematicSvgRenderer',
+        (model) => SchematicSvgRenderer.render([SOURCE, ...model])
+    ],
     [
         'CircuitJsonSchematicSvgRenderer',
-        (model) => CircuitJsonSchematicSvgRenderer.render(model)
+        (model) => CircuitJsonSchematicSvgRenderer.render([SOURCE, ...model])
     ]
 ])
 
@@ -212,6 +220,7 @@ test('parsed documents carry show_label to the shared renderer', () => {
     const document = Parser.parse({
         fileName: 'hierarchy.circuitjson',
         data: JSON.stringify([
+            SOURCE,
             sheetSymbol({ show_label: false }),
             ...authoredLabels()
         ])

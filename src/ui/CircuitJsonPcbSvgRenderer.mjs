@@ -1,4 +1,4 @@
-import { CircuitJsonPcbRowConventions } from '../core/CircuitJsonPcbRowConventions.mjs'
+import { CircuitJsonRowConventions } from '../core/CircuitJsonRowConventions.mjs'
 import { PcbInteractionPrimitiveModel } from '../core/PcbInteractionPrimitiveModel.mjs'
 import { PcbRenderPlan } from '../core/rendering/PcbRenderPlan.mjs'
 import { CanonicalSvgDocument } from '../core/rendering/CanonicalSvgDocument.mjs'
@@ -31,7 +31,7 @@ export class CircuitJsonPcbSvgRenderer {
      */
     static renderSides(documentModel, sides = ['top', 'bottom']) {
         const model = PcbInteractionPrimitiveModel.build(documentModel)
-        const yAxis = CircuitJsonPcbRowConventions.yAxis(documentModel)
+        const yAxis = CircuitJsonRowConventions.yAxis(documentModel)
         const requested = Array.isArray(sides) ? sides : [sides]
         return requested.map((side) =>
             CircuitJsonPcbSvgRenderer.#renderModel(

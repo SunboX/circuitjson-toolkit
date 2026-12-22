@@ -1,8 +1,10 @@
 import { CircuitJsonIndexer } from '../core/CircuitJsonIndexer.mjs'
+import { CircuitJsonRowConventions } from '../core/CircuitJsonRowConventions.mjs'
 import { CircuitJsonUnits } from '../core/CircuitJsonUnits.mjs'
 import { CircuitJsonLegacyNormalizer } from '../core/context/CircuitJsonLegacyNormalizer.mjs'
 import { CircuitJsonSchematicSvgArcPath } from './CircuitJsonSchematicSvgArcPath.mjs'
 import { CircuitJsonSchematicDebugRenderer } from './CircuitJsonSchematicDebugRenderer.mjs'
+import { CircuitJsonSchematicDisplayModel } from './CircuitJsonSchematicDisplayModel.mjs'
 import { CircuitJsonSchematicLineRenderer } from './CircuitJsonSchematicLineRenderer.mjs'
 import { CircuitJsonSchematicImageSvgRenderer } from './CircuitJsonSchematicImageSvgRenderer.mjs'
 import { CircuitJsonSchematicMarkerSvgRenderer } from './CircuitJsonSchematicMarkerSvgRenderer.mjs'
@@ -27,18 +29,23 @@ export class CircuitJsonSchematicSvgRenderer {
     /**
      * Renders one schematic document into SVG markup.
      * @param {object | object[]} documentModel Parsed document model.
-     * @param {{ assets?: object[] }} [options] Render resources.
+     * @param {{ assets?: object[], yAxis?: 'up' | 'down' }} [options] Render resources and the direction in which the rows count `y`. A selected index may lack the row that names their source.
      * @returns {string}
      */
     static render(documentModel, options = {}) {
         const prepared = documentModel?.elementsByType instanceof Map
-        const index = prepared
+        const yAxis =
+            options.yAxis || CircuitJsonRowConventions.yAxis(documentModel)
+        const rowIndex = prepared
             ? documentModel
             : CircuitJsonIndexer.index(
                   CircuitJsonLegacyNormalizer.normalize(
-                      CircuitJsonSchematicSvgRenderer.#elements(documentModel)
+                      CircuitJsonSchematicSvgRenderer.#elements(documentModel),
+                      { yAxis }
                   )
               )
+        const ySum = CircuitJsonSchematicDisplayModel.ySum(rowIndex, yAxis)
+        const index = CircuitJsonSchematicDisplayModel.index(rowIndex, ySum)
         const sourcePorts = CircuitJsonSchematicSvgPortMetadata.sourcePorts(
             CircuitJsonSchematicSvgRenderer.#all(index, 'source_port')
         )
@@ -65,7 +72,9 @@ export class CircuitJsonSchematicSvgRenderer {
                 : '') +
             ' viewBox="' +
             CircuitJsonSchematicSvgRenderer.#formatViewBox(viewBox) +
-            '">' +
+            '"' +
+            CircuitJsonSchematicDisplayModel.rootAttribute(ySum) +
+            '>' +
             (prepared ? SchematicDrawingPaint.authoredPalette(index) : '') +
             CircuitJsonSchematicSvgRenderer.#renderSheet(bounds, scale) +
             CircuitJsonSchematicImageSvgRenderer.render(
@@ -112,6 +121,17 @@ export class CircuitJsonSchematicSvgRenderer {
             ) +
             '</svg>'
         )
+    }
+
+    /**
+     * Returns schematic rows at the places where a drawing shows them. Hosts
+     * that draw onto the picture get the same geometry as the picture.
+     * @param {object[]} rows CircuitJSON rows.
+     * @param {number | null} ySum Value of `data-schematic-y-sum` of the drawing, or `null` without it.
+     * @returns {object[]} Rows in drawing coordinates.
+     */
+    static drawnRows(rows, ySum) {
+        return CircuitJsonSchematicDisplayModel.rows(rows, ySum)
     }
 
     /**

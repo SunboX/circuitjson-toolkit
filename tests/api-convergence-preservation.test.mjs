@@ -48,7 +48,7 @@ test('public normalization projects legacy table cells onto canonical geometry',
         end_row_index: 1,
         start_column_index: 0,
         end_column_index: 1,
-        center: { x: 7, y: 5.75 },
+        center: { x: 7, y: 0.25 },
         width: 10,
         height: 2.5
     })

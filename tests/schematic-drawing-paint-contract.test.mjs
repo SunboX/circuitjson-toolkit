@@ -326,6 +326,10 @@ test('schematic junctions tell connected traces from crossing ones', () => {
 test('the direct legacy entry keeps its original schematic markup', () => {
     const svg = CircuitJsonSchematicSvgRenderer.render([
         {
+            type: 'source_project_metadata',
+            software_used_string: 'KiCad'
+        },
+        {
             type: 'source_component',
             source_component_id: 'source_u1',
             name: 'U1',

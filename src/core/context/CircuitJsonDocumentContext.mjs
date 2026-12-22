@@ -1,5 +1,6 @@
 import { DocumentResult } from '../contracts/DocumentResult.mjs'
 import { CircuitJsonLegacyNormalizer } from './CircuitJsonLegacyNormalizer.mjs'
+import { CircuitJsonRowAxis } from './CircuitJsonRowAxis.mjs'
 import { CircuitJsonContextIndexes } from './CircuitJsonContextIndexes.mjs'
 import { CircuitJsonDerivedCache } from './CircuitJsonDerivedCache.mjs'
 import { CircuitJsonReadOnlyDocument } from './CircuitJsonReadOnlyDocument.mjs'
@@ -296,6 +297,13 @@ export class CircuitJsonDocumentContext {
                 'fileType',
                 false
             )
+            const format =
+                CircuitJsonDocumentContext.#ownData(
+                    input,
+                    'sourceFormat',
+                    false
+                ) ?? CircuitJsonDocumentContext.#ownData(input, 'format', false)
+            const model = CircuitJsonDocumentContext.#canonicalModel(input)
             return DocumentResult.create({
                 fileName: CircuitJsonDocumentContext.#ownData(
                     input,
@@ -305,16 +313,10 @@ export class CircuitJsonDocumentContext {
                 fileType:
                     fileType ??
                     CircuitJsonDocumentContext.#ownData(input, 'kind', false),
-                format:
-                    CircuitJsonDocumentContext.#ownData(
-                        input,
-                        'sourceFormat',
-                        false
-                    ) ??
-                    CircuitJsonDocumentContext.#ownData(input, 'format', false),
-                model: CircuitJsonLegacyNormalizer.normalize(
-                    CircuitJsonDocumentContext.#canonicalModel(input)
-                )
+                format,
+                model: CircuitJsonLegacyNormalizer.normalize(model, {
+                    yAxis: CircuitJsonRowAxis.ofFormat(format)
+                })
             })
         }
         if (!input || typeof input !== 'object') {

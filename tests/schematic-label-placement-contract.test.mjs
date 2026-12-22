@@ -79,21 +79,21 @@ test('a component with its own graphics gets no stand-in box', () => {
 
 test('port names read inside the symbol on every side', () => {
     const left = drawnPort({
-        center: { x: -2, y: 1 },
+        center: { x: -2, y: -1 },
         side_of_component: 'left'
     }).label
     assert.equal(position(left).x > -2 && position(left).y === 1, true)
     assert.equal(left['text-anchor'], undefined)
 
     const right = drawnPort({
-        center: { x: 2, y: 1 },
+        center: { x: 2, y: -1 },
         side_of_component: 'right'
     }).label
     assert.equal(position(right).x < 2 && position(right).y === 1, true)
     assert.equal(right['text-anchor'], 'end')
 
     const top = drawnPort({
-        center: { x: 1, y: -2 },
+        center: { x: 1, y: 2 },
         side_of_component: 'top'
     }).label
     assert.equal(position(top).y > -2 && position(top).x === 1, true)
@@ -101,7 +101,7 @@ test('port names read inside the symbol on every side', () => {
     assert.equal(top.transform, `rotate(-90 1 ${top.y})`)
 
     const bottom = drawnPort({
-        center: { x: 1, y: 2 },
+        center: { x: 1, y: -2 },
         side_of_component: 'bottom'
     }).label
     assert.equal(position(bottom).y < 2 && position(bottom).x === 1, true)
@@ -163,7 +163,7 @@ test('display_pin_label states or hides the label of a port', () => {
 
 test('a pin of stated length reaches its generated box', () => {
     const fields = {
-        center: { x: -3, y: 1 },
+        center: { x: -3, y: -1 },
         side_of_component: 'left',
         distance_from_component_edge: 1
     }
@@ -192,7 +192,7 @@ test('the lines of one schematic text keep apart', () => {
                 text('NOTE', {
                     text: 'first\r\n\nthird',
                     font_size: 10,
-                    position: { x: 5, y: 100 },
+                    position: { x: 5, y: -100 },
                     anchor
                 })
             ]).matchAll(/<tspan x="([^"]*)" y="([^"]*)">([^<]*)<\/tspan>/gu)

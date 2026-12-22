@@ -31,12 +31,12 @@ test('SchematicSvgRenderer accepts DocumentInput and reuses its element index', 
     assert.equal(svg.includes('schematic_probe_main'), true)
     assert.equal((svg.match(/<line class="schematic-wire"/gu) || []).length, 2)
     assert.equal(svg.includes('x1="0" y1="0" x2="2" y2="0"'), true)
-    assert.equal(svg.includes('x1="2" y1="0" x2="2" y2="2"'), true)
-    assert.equal(svg.includes('d="M 22 0 A 2 2 0 0 1 20 2"'), true)
-    assert.equal(svg.includes('d="M 22 5 A 2 2 0 1 0 20 7"'), true)
-    assert.equal(svg.includes('d="M 22 10 A 2 2 0 1 0 20 12"'), true)
+    assert.equal(svg.includes('x1="2" y1="0" x2="2" y2="-2"'), true)
+    assert.equal(svg.includes('d="M 22 0 A 2 2 0 1 1 20 -2"'), true)
+    assert.equal(svg.includes('d="M 22 -5 A 2 2 0 0 0 20 -7"'), true)
+    assert.equal(svg.includes('d="M 22 -10 A 2 2 0 0 0 20 -12"'), true)
     assert.equal(
-        svg.includes('d="M 22 15 A 2 2 0 0 0 18 15 A 2 2 0 0 0 22 15"'),
+        svg.includes('d="M 22 -15 A 2 2 0 0 0 18 -15 A 2 2 0 0 0 22 -15"'),
         true
     )
     assert.equal(svg.includes('stroke="#123456"'), true)
@@ -100,8 +100,8 @@ test('SchematicSvgRenderer derives bounds and renders every standard debug shape
     assert.equal(svg.includes('class="schematic-debug-object__rect"'), true)
     assert.equal(svg.includes('class="schematic-debug-object__line"'), true)
     assert.equal(svg.includes('class="schematic-debug-object__point"'), true)
-    assert.equal(svg.includes('x1="98" y1="48" x2="102" y2="52"'), true)
-    assert.equal(svg.includes('cx="103" cy="53"'), true)
+    assert.equal(svg.includes('x1="98" y1="-48" x2="102" y2="-52"'), true)
+    assert.equal(svg.includes('cx="103" cy="-53"'), true)
     assert.equal(svg.includes('DEBUG_RECT'), true)
     assert.equal(svg.includes('DEBUG_LINE'), true)
     assert.equal(svg.includes('DEBUG_POINT'), true)
@@ -111,9 +111,9 @@ test('SchematicSvgRenderer derives bounds and renders every standard debug shape
         .map(Number)
     assert.equal(viewBox.length, 4)
     assert.equal(viewBox[0] <= 98, true)
-    assert.equal(viewBox[1] <= 48, true)
+    assert.equal(viewBox[1] <= -53, true)
     assert.equal(viewBox[0] + viewBox[2] >= 103, true)
-    assert.equal(viewBox[1] + viewBox[3] >= 53, true)
+    assert.equal(viewBox[1] + viewBox[3] >= -48, true)
 })
 
 test('legacy schematic renderer retains its fixed direct-input canvas', () => {
@@ -300,9 +300,9 @@ test('legacy schematic aliases survive empty standard edge arrays', () => {
     ])
 
     assert.equal((svg.match(/<line class="schematic-wire"/gu) || []).length, 2)
-    assert.equal(svg.includes('x1="0" y1="0" x2="1" y2="1"'), true)
-    assert.equal(svg.includes('x1="2" y1="2" x2="3" y2="3"'), true)
-    assert.equal(svg.includes('d="M 2 0 A 2 2 0 0 1 0 2"'), true)
+    assert.equal(svg.includes('x1="0" y1="0" x2="1" y2="-1"'), true)
+    assert.equal(svg.includes('x1="2" y1="-2" x2="3" y2="-3"'), true)
+    assert.equal(svg.includes('d="M 2 0 A 2 2 0 0 0 0 -2"'), true)
 })
 
 test('SchematicSvgRenderer keeps point-only terminals inside the viewBox', () => {
@@ -371,13 +371,13 @@ test('SchematicSvgRenderer shares exact table anchors with content bounds', () =
 
     assert.equal(
         svg.includes(
-            'data-schematic-table-id="table_center_left" x="10" y="9" width="4" height="2"'
+            'data-schematic-table-id="table_center_left" x="10" y="-11" width="4" height="2"'
         ),
         true
     )
     assert.equal(
         svg.includes(
-            'data-schematic-table-id="table_center_right" x="6" y="19" width="4" height="2"'
+            'data-schematic-table-id="table_center_right" x="6" y="-21" width="4" height="2"'
         ),
         true
     )
@@ -387,9 +387,9 @@ test('SchematicSvgRenderer shares exact table anchors with content bounds', () =
         .split(' ')
         .map(Number)
     assert.equal(minX <= 6, true)
-    assert.equal(minY <= 9, true)
+    assert.equal(minY <= -50, true)
     assert.equal(minX + width >= 120, true)
-    assert.equal(minY + height >= 60, true)
+    assert.equal(minY + height >= -9, true)
 })
 
 test('SchematicSvgRenderer bounds explicit stroke and table border widths', () => {

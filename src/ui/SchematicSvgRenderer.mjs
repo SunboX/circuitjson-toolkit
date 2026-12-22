@@ -1,5 +1,6 @@
 import { CircuitJsonDocumentContext } from '../core/context/CircuitJsonDocumentContext.mjs'
 import { ToolkitError } from '../core/contracts/ToolkitError.mjs'
+import { CircuitJsonRowConventions } from '../core/CircuitJsonRowConventions.mjs'
 import { CanonicalRenderOptions } from '../core/rendering/CanonicalRenderOptions.mjs'
 import { CanonicalSvgDocument } from '../core/rendering/CanonicalSvgDocument.mjs'
 import { SchematicSheetSelector } from '../core/rendering/SchematicSheetSelector.mjs'
@@ -39,7 +40,8 @@ export class SchematicSvgRenderer {
                 : index
             const entry = Object.freeze({
                 svg: CircuitJsonSchematicSvgRenderer.render(selected, {
-                    assets: context.assets
+                    assets: context.assets,
+                    yAxis: CircuitJsonRowConventions.yAxis(context)
                 })
             })
             PREPARED_SCHEMATIC_SVGS.set(entry, { context, key })

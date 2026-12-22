@@ -75,7 +75,7 @@ export class CircuitJsonLegacyNormalizer {
     /**
      * Normalizes a dense safe model while preserving already canonical rows.
      * @param {unknown} model CircuitJSON model.
-     * @param {{ owned?: boolean }} [options] Ownership options.
+     * @param {{ owned?: boolean, yAxis?: 'up' | 'down' }} [options] Ownership and the direction in which the rows count `y`, which the rows name themselves by default.
      * @returns {unknown} Original model or a standards-shaped replacement.
      */
     static normalize(model, options = {}) {
@@ -96,7 +96,11 @@ export class CircuitJsonLegacyNormalizer {
                 CircuitJsonLegacyNormalizer.#fields(fields, type)
             }
             if (hasSchematicTable) {
-                CircuitJsonSchematicTableNormalizer.normalize(model, true)
+                CircuitJsonSchematicTableNormalizer.normalize(
+                    model,
+                    true,
+                    options.yAxis
+                )
             }
             return model
         }
@@ -114,7 +118,13 @@ export class CircuitJsonLegacyNormalizer {
             rows[index] = normalized
             if (normalized !== original) changed = true
         }
-        if (CircuitJsonSchematicTableNormalizer.normalize(rows, false)) {
+        if (
+            CircuitJsonSchematicTableNormalizer.normalize(
+                rows,
+                false,
+                options.yAxis
+            )
+        ) {
             changed = true
         }
         return changed || options.owned === true ? rows : model
@@ -520,6 +530,7 @@ export class CircuitJsonLegacyNormalizer {
                     fields.end_angle !== undefined)
             ) {
                 fields.direction = 'clockwise'
+                fields.legacy_direction_omitted = true
             }
             fields.start_angle_degrees ??= fields.start_angle ?? 0
             fields.end_angle_degrees ??= fields.end_angle ?? 0

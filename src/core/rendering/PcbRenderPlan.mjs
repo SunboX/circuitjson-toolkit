@@ -2,7 +2,7 @@ import { CircuitJsonDocumentContext } from '../context/CircuitJsonDocumentContex
 import { PcbPrimitivePreparation } from '../context/PcbPrimitivePreparation.mjs'
 import { ToolkitDiagnostic } from '../contracts/ToolkitDiagnostic.mjs'
 import { CircuitJsonPcbPrimitiveFields } from '../CircuitJsonPcbPrimitiveFields.mjs'
-import { CircuitJsonPcbRowConventions } from '../CircuitJsonPcbRowConventions.mjs'
+import { CircuitJsonRowConventions } from '../CircuitJsonRowConventions.mjs'
 import { CanonicalRenderOptions } from './CanonicalRenderOptions.mjs'
 
 const COPPER_KINDS = new Set([
@@ -97,7 +97,7 @@ export class PcbRenderPlan {
         const plan = {
             schema: 'ecad-toolkit.pcb-render-plan.v1',
             model,
-            yAxis: CircuitJsonPcbRowConventions.yAxis(context),
+            yAxis: CircuitJsonRowConventions.yAxis(context),
             side: normalized.side,
             fidelity: normalized.fidelity,
             svg: normalized.svg,
