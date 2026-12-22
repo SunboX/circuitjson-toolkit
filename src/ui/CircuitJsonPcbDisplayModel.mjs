@@ -62,7 +62,7 @@ export class CircuitJsonPcbDisplayModel {
      */
     static #row(row, ySum) {
         const drawn = { ...row }
-        for (const key of ['y', 'y1', 'y2']) {
+        for (const key of ['y', 'y1', 'y2', 'holeY']) {
             if (row[key] !== undefined && row[key] !== null) {
                 drawn[key] = ySum - Number(row[key])
             }
@@ -91,7 +91,9 @@ export class CircuitJsonPcbDisplayModel {
                 maxY: ySum - row.bounds.minY
             }
         }
-        if (row.rotation) drawn.rotation = -Number(row.rotation)
+        for (const key of ['rotation', 'holeRotation']) {
+            if (row[key]) drawn[key] = -Number(row[key])
+        }
         return drawn
     }
 

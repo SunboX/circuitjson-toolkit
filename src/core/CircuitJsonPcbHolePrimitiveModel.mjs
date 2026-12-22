@@ -8,7 +8,7 @@ export class CircuitJsonPcbHolePrimitiveModel {
     /**
      * Builds shape and bounds metadata for a drilled PCB element.
      * @param {object} element Drilled PCB element.
-     * @param {{ x: number, y: number }} center Drill center.
+     * @param {{ x: number, y: number }} center Center of the outer shape.
      * @returns {object}
      */
     static build(element, center) {
@@ -53,10 +53,24 @@ export class CircuitJsonPcbHolePrimitiveModel {
             holeWidth: hole.width,
             holeHeight: hole.height,
             holeRotation,
+            ...CircuitJsonPcbHolePrimitiveModel.#holeCenter(element, center),
             rotation,
             points,
             bounds
         }
+    }
+
+    /**
+     * Resolves the center of a drill that lies beside the center of its pad.
+     * The offset counts along the axes of the board, however the pad is turned.
+     * @param {object} element Drilled PCB element.
+     * @param {{ x: number, y: number }} center Center of the outer shape.
+     * @returns {{ holeX?: number, holeY?: number }} Center, or nothing for a drill in the center of its pad.
+     */
+    static #holeCenter(element, center) {
+        const x = CircuitJsonUnits.length(element.hole_offset_x, 0)
+        const y = CircuitJsonUnits.length(element.hole_offset_y, 0)
+        return x || y ? { holeX: center.x + x, holeY: center.y + y } : {}
     }
 
     /**

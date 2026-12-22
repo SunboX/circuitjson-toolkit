@@ -272,7 +272,9 @@ rendering and interaction consumers. Polygon `pad_outline` points determine
 rotation-local outer width and height; pill drill width, height, diameter, and
 board-space rotation remain distinct from outer-pad rotation. Legal
 `outer_width`, `outer_height`, `rect_ccw_rotation`, and `hole_ccw_rotation`
-variants are preserved. The returned geometry includes the parsed rectangular
+variants are preserved. `holeX` and `holeY` state the center of a drill that
+`hole_offset_x` and `hole_offset_y` move away from the center of its pad; they
+are absent for all others. The returned geometry includes the parsed rectangular
 `cornerRadius`. Rotated rectangular bounds use the exact visible
 rounded-rectangle support dimensions, with the effective radius clamped from
 zero through half the smaller outer dimension. A zero radius therefore retains

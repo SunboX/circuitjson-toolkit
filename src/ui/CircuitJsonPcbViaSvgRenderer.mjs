@@ -24,7 +24,7 @@ export class CircuitJsonPcbViaSvgRenderer {
                 primitive.height || primitive.diameter
             ) +
             CircuitJsonPcbViaSvgRenderer.#shape(
-                primitive,
+                CircuitJsonPcbViaSvgRenderer.#hole(primitive),
                 'pcb-via__hole',
                 primitive.holeShape || 'circle',
                 primitive.holeWidth || primitive.holeDiameter,
@@ -32,6 +32,20 @@ export class CircuitJsonPcbViaSvgRenderer {
             ) +
             '</g>'
         )
+    }
+
+    /**
+     * Places the drill, which can lie beside the center of its pad and has an
+     * angle of its own. The outline of the pad is not the one of the drill.
+     * @param {object} primitive Via-like primitive.
+     * @returns {{ x: number, y: number, rotation: number }}
+     */
+    static #hole(primitive) {
+        return {
+            x: primitive.holeX ?? primitive.x,
+            y: primitive.holeY ?? primitive.y,
+            rotation: primitive.holeRotation ?? primitive.rotation
+        }
     }
 
     /**
