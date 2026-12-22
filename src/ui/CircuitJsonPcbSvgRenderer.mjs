@@ -5,6 +5,7 @@ import { CanonicalSvgDocument } from '../core/rendering/CanonicalSvgDocument.mjs
 import { CircuitJsonPcbBoardSvgRenderer } from './CircuitJsonPcbBoardSvgRenderer.mjs'
 import { CircuitJsonPcbDisplayModel } from './CircuitJsonPcbDisplayModel.mjs'
 import { CircuitJsonPcbPrimitiveAttributeRenderer } from './CircuitJsonPcbPrimitiveAttributeRenderer.mjs'
+import { CircuitJsonPcbTextSvgRenderer } from './CircuitJsonPcbTextSvgRenderer.mjs'
 import { CircuitJsonPcbViaSvgRenderer } from './CircuitJsonPcbViaSvgRenderer.mjs'
 import { SafeXmlText } from './SafeXmlText.mjs'
 /**
@@ -363,26 +364,10 @@ export class CircuitJsonPcbSvgRenderer {
      * @returns {string}
      */
     static #renderDetailText(primitive) {
-        return (
-            '<text class="' +
-            CircuitJsonPcbSvgRenderer.#detailClass(primitive) +
-            '" ' +
-            CircuitJsonPcbSvgRenderer.#primitiveAttributes(primitive) +
-            ' x="' +
-            CircuitJsonPcbSvgRenderer.#formatNumber(primitive.x) +
-            '" y="' +
-            CircuitJsonPcbSvgRenderer.#formatNumber(primitive.y) +
-            '" font-size="' +
-            CircuitJsonPcbSvgRenderer.#formatNumber(primitive.fontSize || 1) +
-            '" text-anchor="' +
-            CircuitJsonPcbSvgRenderer.#textAnchor(primitive) +
-            '" dominant-baseline="' +
-            CircuitJsonPcbSvgRenderer.#textBaseline(primitive) +
-            '"' +
-            CircuitJsonPcbSvgRenderer.#rotationAttribute(primitive) +
-            '>' +
-            CircuitJsonPcbSvgRenderer.#escapeHtml(primitive.text) +
-            '</text>'
+        return CircuitJsonPcbTextSvgRenderer.render(
+            primitive,
+            CircuitJsonPcbSvgRenderer.#detailClass(primitive),
+            CircuitJsonPcbSvgRenderer.#primitiveAttributes(primitive)
         )
     }
 
@@ -801,73 +786,6 @@ export class CircuitJsonPcbSvgRenderer {
      */
     static #primitiveAttributes(primitive) {
         return CircuitJsonPcbPrimitiveAttributeRenderer.render(primitive)
-    }
-
-    /**
-     * Resolves the SVG horizontal anchor for a text primitive.
-     * @param {object} primitive Text primitive.
-     * @returns {'start' | 'middle' | 'end'}
-     */
-    static #textAnchor(primitive) {
-        const alignment =
-            CircuitJsonPcbSvgRenderer.#normalizedAlignment(primitive)
-        if (
-            CircuitJsonPcbSvgRenderer.#alignmentHas(alignment, 'right') ||
-            CircuitJsonPcbSvgRenderer.#alignmentHas(alignment, 'end')
-        ) {
-            return 'end'
-        }
-        if (
-            CircuitJsonPcbSvgRenderer.#alignmentHas(alignment, 'left') ||
-            CircuitJsonPcbSvgRenderer.#alignmentHas(alignment, 'start')
-        ) {
-            return 'start'
-        }
-        return 'middle'
-    }
-
-    /**
-     * Resolves the SVG vertical baseline for a text primitive.
-     * @param {object} primitive Text primitive.
-     * @returns {'text-before-edge' | 'central' | 'text-after-edge'}
-     */
-    static #textBaseline(primitive) {
-        const alignment =
-            CircuitJsonPcbSvgRenderer.#normalizedAlignment(primitive)
-        if (CircuitJsonPcbSvgRenderer.#alignmentHas(alignment, 'top')) {
-            return 'text-before-edge'
-        }
-        if (CircuitJsonPcbSvgRenderer.#alignmentHas(alignment, 'bottom')) {
-            return 'text-after-edge'
-        }
-        return 'central'
-    }
-
-    /**
-     * Normalizes a text alignment token for matching.
-     * @param {object} primitive Text primitive.
-     * @returns {string}
-     */
-    static #normalizedAlignment(primitive) {
-        return String(
-            primitive.anchorAlignment || primitive.anchor_alignment || ''
-        )
-            .trim()
-            .toLowerCase()
-            .replaceAll('-', '_')
-    }
-
-    /**
-     * Returns true when a normalized alignment contains one token.
-     * @param {string} alignment Normalized alignment text.
-     * @param {string} token Token to match.
-     * @returns {boolean}
-     */
-    static #alignmentHas(alignment, token) {
-        return alignment
-            .split(/[^a-z0-9]+/u)
-            .filter(Boolean)
-            .includes(token)
     }
 
     /**

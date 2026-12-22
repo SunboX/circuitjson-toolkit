@@ -782,6 +782,21 @@ coordinates. A host that maps the pointer to the board, or draws onto the pictur
 converts with the attribute. The upper edge of an area at `y` with height `h` is drawn
 at `sum - y - h`.
 
+### Texts in board drawings
+
+Both sides of a board are drawn as seen from the top. Since 1.4.16 a text is drawn the
+way it reads on its own side, in the area it covers on the board:
+
+- A text is mirrored as seen from the top when its row states `is_mirrored`, or
+  `is_mirrored_from_top_view`. Without a statement it is mirrored on the bottom only.
+- A mirrored text on the bottom is readable from below, so it is drawn readable. It runs
+  to the west of a left anchor, so `text-anchor` is `end` there and `start` for a right one.
+- A text that reads backwards on its own side, mirrored on the top or not mirrored on
+  the bottom, is drawn backwards with `translate(...) scale(-1 1)`.
+
+A host that turns the drawing of the bottom over mirrors every `<text>` where it stands:
+around its anchor, with `start` and `end` exchanged.
+
 ### Direction of `y` in schematic drawings
 
 Since 1.4.14 `SchematicSvgRenderer` and `CircuitJsonSchematicSvgRenderer` turn sheets
