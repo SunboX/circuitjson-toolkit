@@ -108,6 +108,9 @@ north at the top. They were drawn upside down. See the
 Version 1.4.14 does the same for schematics: sheets that count `y` up are no longer
 drawn upside down. See the [1.4.14 release notes](docs/release-notes-v1.4.14.md).
 
+Version 1.4.15 lists parts in the bill of materials with their footprint and symbol and
+no longer with their kind. See the [1.4.15 release notes](docs/release-notes-v1.4.15.md).
+
 Before 1.1.0:
 
 ```js

@@ -1,6 +1,6 @@
 {
     "name": "circuitjson-toolkit",
-    "version": "1.4.14",
+    "version": "1.4.15",
     "description": "Canonical CircuitJSON parsing, project, rendering, query, manufacturing, simulation, and scene contracts",
     "keywords": [
         "circuitjson",
@@ -67,6 +67,7 @@
         "docs/release-notes-v1.4.12.md",
         "docs/release-notes-v1.4.13.md",
         "docs/release-notes-v1.4.14.md",
+        "docs/release-notes-v1.4.15.md",
         "docs/testing.md",
         "spec",
         "LICENSE",

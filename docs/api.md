@@ -570,6 +570,14 @@ text. Since 1.4.9, a component without any of these fields is grouped by its
 label no longer share one row. `CircuitJsonBomBuilder` from
 `circuitjson-toolkit/extensions` applies the same rule.
 
+The columns of a row state only what the document knows. `pattern` is the
+`footprint`, `package`, or `package_name` of the part and stays empty without
+one. `source` is its part number or, since 1.4.15, the `symbol_name` of the
+`schematic_component` that draws it. The kind of a part, such as `simple_chip`,
+stands in for neither; `sourceFtype`, `componentType`, and `componentIcon` state
+it. The `package` of a placement row follows the same rule, and its `value` is
+the one of the bill of materials.
+
 The optional stylesheet is available at
 `circuitjson-toolkit/styles/renderers.css`.
 

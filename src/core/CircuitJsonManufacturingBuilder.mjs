@@ -1,3 +1,4 @@
+import { CircuitJsonBomValue } from './CircuitJsonBomValue.mjs'
 import { CircuitJsonIndexer } from './CircuitJsonIndexer.mjs'
 import { CircuitJsonUnits } from './CircuitJsonUnits.mjs'
 
@@ -79,9 +80,10 @@ export class CircuitJsonManufacturingBuilder {
             ),
             layer,
             side: CircuitJsonManufacturingBuilder.#side(layer),
-            value: CircuitJsonManufacturingBuilder.#value(source),
+            // The bill of materials states the same value.
+            value: CircuitJsonBomValue.resolve(source),
             package: String(
-                source.ftype || source.package || source.footprint || ''
+                source.package || source.package_name || source.footprint || ''
             ),
             manufacturerPartNumber: String(
                 source.manufacturer_part_number ||
@@ -817,21 +819,6 @@ export class CircuitJsonManufacturingBuilder {
                 component.pcb_component_id ||
                 ''
         ).trim()
-    }
-
-    /**
-     * Resolves a source value field.
-     * @param {object} source Source component.
-     * @returns {string}
-     */
-    static #value(source) {
-        return String(
-            source.value ||
-                source.resistance ||
-                source.capacitance ||
-                source.inductance ||
-                ''
-        )
     }
 
     /**

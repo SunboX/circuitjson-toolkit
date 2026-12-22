@@ -16,7 +16,7 @@ const DISPLAY_FIELDS = Object.freeze([
 ])
 
 /**
- * Resolves the value of one source component for BOM grouping and BOM labels.
+ * Resolves the value of one source component for the BOM and for placement rows.
  */
 export class CircuitJsonBomValue {
     /**

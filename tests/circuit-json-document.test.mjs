@@ -578,7 +578,7 @@ test('CircuitJsonParser derives BOM rows from source components', () => {
             designators: ['R1', 'R2'],
             quantity: 2,
             value: '10k',
-            pattern: 'simple_resistor',
+            pattern: '',
             source: 'RC0402-10K',
             supplierPartNumber: 'DIST-10K',
             supplierPartNumbers: { supplier: 'DIST-10K' },
@@ -859,7 +859,7 @@ test('CircuitJsonParser derives manufacturing placement and routing exchange dat
             layer: 'bottom',
             side: 'bottom',
             value: '',
-            package: 'simple_chip',
+            package: '',
             manufacturerPartNumber: 'MCU-1'
         }
     ])
