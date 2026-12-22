@@ -1,4 +1,5 @@
 import { DocumentResult } from '../contracts/DocumentResult.mjs'
+import { CircuitJsonPcbPadOutline } from '../CircuitJsonPcbPadOutline.mjs'
 import { CircuitJsonLegacyNormalizer } from './CircuitJsonLegacyNormalizer.mjs'
 import { CircuitJsonRowAxis } from './CircuitJsonRowAxis.mjs'
 import { CircuitJsonContextIndexes } from './CircuitJsonContextIndexes.mjs'
@@ -315,7 +316,8 @@ export class CircuitJsonDocumentContext {
                     CircuitJsonDocumentContext.#ownData(input, 'kind', false),
                 format,
                 model: CircuitJsonLegacyNormalizer.normalize(model, {
-                    yAxis: CircuitJsonRowAxis.ofFormat(format)
+                    yAxis: CircuitJsonRowAxis.ofFormat(format),
+                    format
                 })
             })
         }
@@ -327,7 +329,16 @@ export class CircuitJsonDocumentContext {
         const schema = CircuitJsonDocumentContext.#ownData(input, 'schema')
         const model = CircuitJsonDocumentContext.#ownData(input, 'model')
         if (schema === DOCUMENT_SCHEMA && Array.isArray(model)) {
-            return input
+            if (CircuitJsonValidationProof.has(input)) return input
+            const source = CircuitJsonDocumentContext.#ownData(
+                input,
+                'source',
+                false
+            )
+            const canonical = CircuitJsonPcbPadOutline.canonicalRows(model, {
+                format: CircuitJsonRowAxis.ownData(source, 'format')
+            })
+            return canonical === model ? input : { ...input, model: canonical }
         }
         throw new TypeError(
             'Expected a DocumentResult, CircuitJSON element array, or document context.'

@@ -295,12 +295,15 @@ signals, workers, or caller source references.
 
 `CircuitJsonPcbHolePrimitiveModel` converts `pcb_hole` and `pcb_plated_hole`
 rows into one source-neutral primitive. For `hole_with_polygon_pad`, the model
-inverse-rotates `pad_outline` around the authored center before measuring the
-outer width and height. Its global `bounds` remain global, and pill drill
+counts `pad_outline` from `x` and `y`, turns it by `ccw_rotation`, and measures
+the outer width and height in the axes of the pad. Rows of KiCad documents that
+do not state `pad_outline_origin: 'position'` hold points of the board instead.
+Its global `bounds` remain global, and pill drill
 `outer_width`/`outer_height`, rectangular-pad dimensions, and independent
 `rect_ccw_rotation`/`hole_ccw_rotation` variants remain distinct. A drill with
 `hole_offset_x` or `hole_offset_y` lies beside the center of its pad, counted along
-the axes of the board; only then `holeX` and `holeY` state its center. `holeWidth`,
+the axes of the board; only then `holeX` and `holeY` state its center. In a
+`hole_with_polygon_pad` this distance turns with `ccw_rotation`. `holeWidth`,
 `holeHeight`, `holeDiameter`, `rotation`, and board-space `holeRotation` remain
 available
 separately. This lets every viewer consume the same canonical geometry without

@@ -1,4 +1,5 @@
 import { CircuitJsonCopperLayers } from '../CircuitJsonCopperLayers.mjs'
+import { CircuitJsonPcbPadOutline } from '../CircuitJsonPcbPadOutline.mjs'
 import { CircuitJsonUnits } from '../CircuitJsonUnits.mjs'
 import { CircuitJsonSchematicTableNormalizer } from './CircuitJsonSchematicTableNormalizer.mjs'
 
@@ -66,13 +67,14 @@ export class CircuitJsonLegacyNormalizer {
     /**
      * Normalizes a dense safe model while preserving already canonical rows.
      * @param {unknown} model CircuitJSON model.
-     * @param {{ owned?: boolean, yAxis?: 'up' | 'down' }} [options] Ownership and the direction in which the rows count `y`, which the rows name themselves by default.
+     * @param {{ owned?: boolean, yAxis?: 'up' | 'down', format?: unknown }} [options] Ownership, the direction in which the rows count `y`, which the rows name themselves by default, and the source format of the document, if known.
      * @returns {unknown} Original model or a standards-shaped replacement.
      */
     static normalize(model, options = {}) {
         if (options.owned === true) {
             if (!Array.isArray(model)) return model
             let hasSchematicTable = false
+            let hasPadOutline = false
             for (let index = 0; index < model.length; index += 1) {
                 const fields = model[index]
                 const type = fields?.type
@@ -84,6 +86,9 @@ export class CircuitJsonLegacyNormalizer {
                     continue
                 }
                 if (type === 'schematic_table') hasSchematicTable = true
+                if (type === 'pcb_plated_hole' && fields.pad_outline) {
+                    hasPadOutline = true
+                }
                 CircuitJsonLegacyNormalizer.#fields(fields, type)
             }
             if (hasSchematicTable) {
@@ -92,6 +97,12 @@ export class CircuitJsonLegacyNormalizer {
                     true,
                     options.yAxis
                 )
+            }
+            if (hasPadOutline) {
+                CircuitJsonPcbPadOutline.canonicalRows(model, {
+                    format: options.format,
+                    owned: true
+                })
             }
             return model
         }
@@ -118,7 +129,10 @@ export class CircuitJsonLegacyNormalizer {
         ) {
             changed = true
         }
-        return changed || options.owned === true ? rows : model
+        const canonical = CircuitJsonPcbPadOutline.canonicalRows(rows, {
+            format: options.format
+        })
+        return changed || canonical !== rows ? canonical : model
     }
 
     /** @param {unknown} element Element candidate. @param {boolean} owned Owned input. @returns {unknown} */

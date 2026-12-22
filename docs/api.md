@@ -268,19 +268,33 @@ fixtures, vendors, or application state.
 ### `CircuitJsonPcbHolePrimitiveModel.build(element, center)`
 
 Normalizes circular, rectangular, pill, and polygon-plated holes for shared
-rendering and interaction consumers. Polygon `pad_outline` points determine
-rotation-local outer width and height; pill drill width, height, diameter, and
-board-space rotation remain distinct from outer-pad rotation. Legal
+rendering and interaction consumers. Polygon `pad_outline` points count from the
+`x` and `y` of the row and turn with its `ccw_rotation`; the returned `points`
+lie on the board. They determine rotation-local outer width and height; pill
+drill width, height, diameter, and board-space rotation remain distinct from
+outer-pad rotation. Legal
 `outer_width`, `outer_height`, `rect_ccw_rotation`, and `hole_ccw_rotation`
 variants are preserved. `holeX` and `holeY` state the center of a drill that
 `hole_offset_x` and `hole_offset_y` move away from the center of its pad; they
-are absent for all others. The returned geometry includes the parsed rectangular
+are absent for all others. The distance counts along the axes of the board, and
+for pads with a `pad_outline` it turns with `ccw_rotation`. The returned geometry includes the parsed rectangular
 `cornerRadius`. Rotated rectangular bounds use the exact visible
 rounded-rectangle support dimensions, with the effective radius clamped from
 zero through half the smaller outer dimension. A zero radius therefore retains
 sharp-rectangle bounds, while a half-minor-dimension radius has the same support
 extent as a pill. Import this retained source-neutral helper from
 `circuitjson-toolkit/extensions`.
+
+Three more methods read and write the `pad_outline` of drilled pads:
+
+- `canonicalRows(rows, { format })` rewrites outlines that earlier toolkits
+  stated as points of the board. It changes only rows of documents from KiCad or
+  Altium Designer that do not state `pad_outline_origin`, and returns the same
+  list if there are none.
+- `outlineFields(points, position)` builds `pad_outline` and
+  `pad_outline_origin` from points of the board.
+- `withUnturnedOutline(row)` returns a row whose outline lies as on the board and
+  whose hole alone states the angle.
 
 Packed release checks reject any missing or additional root export.
 

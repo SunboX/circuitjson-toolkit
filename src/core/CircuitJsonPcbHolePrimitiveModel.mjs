@@ -1,4 +1,5 @@
 import { CircuitJsonUnits } from './CircuitJsonUnits.mjs'
+import { CircuitJsonPcbPadOutline } from './CircuitJsonPcbPadOutline.mjs'
 import { CircuitJsonPcbPrimitiveGeometry } from './CircuitJsonPcbPrimitiveGeometry.mjs'
 
 /**
@@ -13,7 +14,10 @@ export class CircuitJsonPcbHolePrimitiveModel {
      */
     static build(element, center) {
         const shape = CircuitJsonPcbHolePrimitiveModel.#outerShape(element)
-        const points = CircuitJsonPcbHolePrimitiveModel.#outerPoints(element)
+        const points = CircuitJsonPcbPadOutline.boardPoints(element, {
+            x: Number(center?.x) || 0,
+            y: Number(center?.y) || 0
+        })
         const rotation =
             CircuitJsonPcbHolePrimitiveModel.#outerRotation(element)
         const holeRotation =
@@ -63,14 +67,47 @@ export class CircuitJsonPcbHolePrimitiveModel {
     /**
      * Resolves the center of a drill that lies beside the center of its pad.
      * The offset counts along the axes of the board, however the pad is turned.
+     * Only pads with an outline of their own turn together with their hole.
      * @param {object} element Drilled PCB element.
      * @param {{ x: number, y: number }} center Center of the outer shape.
      * @returns {{ holeX?: number, holeY?: number }} Center, or nothing for a drill in the center of its pad.
      */
     static #holeCenter(element, center) {
-        const x = CircuitJsonUnits.length(element.hole_offset_x, 0)
-        const y = CircuitJsonUnits.length(element.hole_offset_y, 0)
+        const { x, y } = CircuitJsonPcbPadOutline.holeOffset(element)
         return x || y ? { holeX: center.x + x, holeY: center.y + y } : {}
+    }
+
+    /**
+     * Brings `pad_outline` fields that hold points of the board, as earlier
+     * toolkits wrote them, into the form of CircuitJSON.
+     * @param {object[]} rows CircuitJSON rows.
+     * @param {{ format?: unknown }} [options] Source format of the document, if known.
+     * @returns {object[]} The same list, or a copy if rows had to be replaced.
+     */
+    static canonicalRows(rows, options = {}) {
+        return CircuitJsonPcbPadOutline.canonicalRows(rows, {
+            format: options.format
+        })
+    }
+
+    /**
+     * Builds the fields that state the outline of a drilled pad.
+     * @param {{ x: number, y: number }[]} points Outline on the board.
+     * @param {{ x: number, y: number }} position The `x` and `y` of the row.
+     * @returns {{ pad_outline: { x: number, y: number }[], pad_outline_origin: string }}
+     */
+    static outlineFields(points, position) {
+        return CircuitJsonPcbPadOutline.fields(points, position)
+    }
+
+    /**
+     * Returns a drilled pad whose outline already lies as on the board, so that
+     * only its hole states an angle. Rows without an outline stay as they are.
+     * @param {object} row Drilled pad row.
+     * @returns {object} The same row, or a copy with a turned outline.
+     */
+    static withUnturnedOutline(row) {
+        return CircuitJsonPcbPadOutline.unturned(row)
     }
 
     /**
@@ -199,17 +236,6 @@ export class CircuitJsonPcbHolePrimitiveModel {
             width,
             height
         )
-    }
-
-    /**
-     * Resolves polygonal outer pad points.
-     * @param {object} element Drilled PCB element.
-     * @returns {{ x: number, y: number }[]}
-     */
-    static #outerPoints(element) {
-        return (Array.isArray(element?.pad_outline) ? element.pad_outline : [])
-            .map((point) => CircuitJsonUnits.optionalPoint(point))
-            .filter(Boolean)
     }
 
     /**

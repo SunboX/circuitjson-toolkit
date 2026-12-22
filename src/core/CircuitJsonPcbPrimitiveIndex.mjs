@@ -1,5 +1,7 @@
 import { CircuitJsonIndexer } from './CircuitJsonIndexer.mjs'
+import { CircuitJsonPcbPadOutline } from './CircuitJsonPcbPadOutline.mjs'
 import { CircuitJsonLegacyNormalizer } from './context/CircuitJsonLegacyNormalizer.mjs'
+import { CircuitJsonRowAxis } from './context/CircuitJsonRowAxis.mjs'
 
 /**
  * Builds PCB primitive element indexes with a tolerant local fallback.
@@ -7,10 +9,13 @@ import { CircuitJsonLegacyNormalizer } from './context/CircuitJsonLegacyNormaliz
 export class CircuitJsonPcbPrimitiveIndex {
     /**
      * Builds an element index while tolerating newer drawable row types.
-     * @param {object[]} elements CircuitJSON elements.
+     * @param {object[]} rows CircuitJSON elements.
      * @returns {{ elements: object[], elementsByType: Map<string, object[]>, sourceComponentById: Map<string, object>, pcbComponentById: Map<string, object> }}
      */
-    static build(elements) {
+    static build(rows) {
+        const elements = CircuitJsonPcbPadOutline.canonicalRows(rows, {
+            format: CircuitJsonRowAxis.ownData(rows, 'sourceFormat')
+        })
         try {
             return CircuitJsonIndexer.index(elements)
         } catch (error) {
