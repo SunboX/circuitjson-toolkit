@@ -121,6 +121,22 @@ export class CircuitJsonBenchmarkSuite {
     }
 
     /**
+     * Returns the frozen cases ready to run against the toolkit under test.
+     * @returns {Record<string, any>[]} Executable benchmark cases.
+     */
+    static cases() {
+        const catalog = BenchmarkCaseCatalog.load()
+        const fixture = CircuitJsonBenchmarkSuite.#fixture(catalog.fixture)
+        return catalog.cases.map((definition) =>
+            CircuitJsonBenchmarkSuite.#benchmarkCase(
+                definition,
+                fixture,
+                catalog.measurement
+            )
+        )
+    }
+
+    /**
      * Creates the shared fixture graph from its frozen catalog definition.
      * @param {Record<string, any>} definition Fixture definition.
      * @returns {Record<string, any>} Suite fixture and derived indexes.

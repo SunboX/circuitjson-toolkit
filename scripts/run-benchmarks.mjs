@@ -14,6 +14,7 @@ import {
     ImmutableBaselineWriter
 } from './BaselineArtifacts.mjs'
 import { FreshPackageCandidate } from './FreshPackageCandidate.mjs'
+import { PairedTimingCheck } from './PairedTimingCheck.mjs'
 
 const repositoryRoot = new URL('../', import.meta.url)
 const execFileAsync = promisify(execFile)
@@ -727,7 +728,17 @@ export async function runBenchmarks(args = process.argv.slice(2)) {
                     `Benchmark comparison baseline is missing: ${comparePath}.`
                 )
             }
-            const comparison = compareBenchmarkReports(reportBody, baseline)
+            let comparison = compareBenchmarkReports(reportBody, baseline)
+            if (PairedTimingCheck.canDecide(comparison)) {
+                comparison = PairedTimingCheck.decide(
+                    comparison,
+                    await PairedTimingCheck.measure(
+                        comparison,
+                        candidate,
+                        fileURLToPath(repositoryRoot)
+                    )
+                )
+            }
             if (!comparison.passed) {
                 throw new Error(
                     'Benchmark comparison failed:\n' +
