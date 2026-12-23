@@ -309,6 +309,20 @@ available
 separately. This lets every viewer consume the same canonical geometry without
 format-specific repairs.
 
+The angles of PCB primitives lead from `x` towards `y` of their board. That is
+counter-clockwise for CircuitJSON, whose boards count `y` up. Rows of the KiCad
+and Altium Designer toolkits count `y` down and keep the angles of their source:
+
+| Rows from       | Parts on the top  | Parts on the bottom |
+| --------------- | ----------------- | ------------------- |
+| CircuitJSON     | counter-clockwise | counter-clockwise   |
+| KiCad           | counter-clockwise | clockwise           |
+| Altium Designer | clockwise         | clockwise           |
+
+All senses are as seen from the top. Pads and holes follow the side of their
+part, texts their own side, and items without a part count as on the top.
+`source` holds the row with its original angle.
+
 ## Units and scene coordinates
 
 CircuitJSON PCB positions and dimensions use millimeters. Canonical 3D scenes

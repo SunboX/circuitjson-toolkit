@@ -1,6 +1,7 @@
 import { CircuitJsonDocument } from './CircuitJsonDocument.mjs'
 import { CircuitJsonPcbPrimitiveBuilder } from './CircuitJsonPcbPrimitiveBuilder.mjs'
 import { CircuitJsonDocumentContext } from './context/CircuitJsonDocumentContext.mjs'
+import { CircuitJsonRowAxis } from './context/CircuitJsonRowAxis.mjs'
 import { PcbPrimitivePreparation } from './context/PcbPrimitivePreparation.mjs'
 import { PcbInteractionBounds } from './interaction/PcbInteractionBounds.mjs'
 
@@ -21,7 +22,12 @@ export class PcbInteractionPrimitiveModel {
             CircuitJsonPcbPrimitiveBuilder.elements(documentModel)
         )
         try {
-            return CircuitJsonPcbPrimitiveBuilder.build(elements)
+            return CircuitJsonPcbPrimitiveBuilder.build(elements, {
+                format: CircuitJsonRowAxis.ownData(
+                    CircuitJsonRowAxis.ownData(documentModel, 'source'),
+                    'format'
+                )
+            })
         } catch {
             return PcbInteractionPrimitiveModel.#emptyModel()
         }

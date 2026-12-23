@@ -1,5 +1,8 @@
-const Y_DOWN_FORMATS = new Set(['altium', 'kicad'])
-const Y_DOWN_SOFTWARE = new Set(['altium designer', 'kicad'])
+const TOOL_FORMATS = new Set(['altium', 'kicad'])
+const TOOL_SOFTWARE = new Map([
+    ['altium designer', 'altium'],
+    ['kicad', 'kicad']
+])
 
 /**
  * Tells in which direction CircuitJSON rows count `y`. Reads data fields only
@@ -14,17 +17,29 @@ export class CircuitJsonRowAxis {
      * @returns {'up' | 'down'} Direction of `y`.
      */
     static resolve(rows, format) {
-        if (CircuitJsonRowAxis.ofFormat(format) === 'down') return 'down'
+        return CircuitJsonRowAxis.tool(rows, format) ? 'down' : 'up'
+    }
+
+    /**
+     * Resolves the program whose toolkit wrote the rows. These toolkits keep
+     * the directions of their source files instead of those of CircuitJSON.
+     * @param {unknown} rows CircuitJSON rows.
+     * @param {unknown} [format] Source format of the document.
+     * @returns {'altium' | 'kicad' | undefined} Program, or nothing for rows that count as CircuitJSON does.
+     */
+    static tool(rows, format) {
+        const known = CircuitJsonRowAxis.#name(format)
+        if (TOOL_FORMATS.has(known)) return known
         const metadata = (Array.isArray(rows) ? rows : []).find(
             (row) =>
                 CircuitJsonRowAxis.ownData(row, 'type') ===
                 'source_project_metadata'
         )
-        const software = CircuitJsonRowAxis.#name(
-            CircuitJsonRowAxis.ownData(metadata, 'software_used_string')
+        return TOOL_SOFTWARE.get(
+            CircuitJsonRowAxis.#name(
+                CircuitJsonRowAxis.ownData(metadata, 'software_used_string')
+            )
         )
-
-        return Y_DOWN_SOFTWARE.has(software) ? 'down' : 'up'
     }
 
     /**
@@ -33,7 +48,7 @@ export class CircuitJsonRowAxis {
      * @returns {'down' | undefined} Direction of `y`, if the format settles it.
      */
     static ofFormat(format) {
-        return Y_DOWN_FORMATS.has(CircuitJsonRowAxis.#name(format))
+        return TOOL_FORMATS.has(CircuitJsonRowAxis.#name(format))
             ? 'down'
             : undefined
     }

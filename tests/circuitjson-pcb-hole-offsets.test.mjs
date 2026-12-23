@@ -101,9 +101,10 @@ test('slots turn by their own angle', () => {
         hole_ccw_rotation: 70
     }
 
+    // Both count counter-clockwise as seen from the top.
     assert.match(
         drawnHole(CircuitJsonPcbSvgRenderer.render(createBoard(slot, 'KiCad'))),
-        /transform="rotate\(70 6 16\.25\)"/
+        /transform="rotate\(-70 6 16\.25\)"/
     )
     assert.match(
         drawnHole(CircuitJsonPcbSvgRenderer.render(createBoard(slot))),

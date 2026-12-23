@@ -184,7 +184,7 @@ test('the slot of an earlier board keeps its angle, its outline does not turn', 
     const hole = CircuitJsonPcbSvgRenderer.render(model).match(
         /<rect class="pcb-via__hole[^>]*>/u
     )[0]
-    assert.match(hole, /transform="rotate\(90 20\.5 6\)"/u)
+    assert.match(hole, /transform="rotate\(-90 20\.5 6\)"/u)
 })
 
 test('clicks meet the copper of a drilled pad and not the board origin', () => {

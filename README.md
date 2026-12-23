@@ -126,6 +126,9 @@ See the [1.4.20 release notes](docs/release-notes-v1.4.20.md).
 Version 1.4.21 draws drilled pads with their round corners. See the
 [1.4.21 release notes](docs/release-notes-v1.4.21.md).
 
+Version 1.4.22 turns the pads, holes, and texts of KiCad boards the right way. See the
+[1.4.22 release notes](docs/release-notes-v1.4.22.md).
+
 Version 1.4.17 opens files of every `circuit-json` version from `0.0.446` to `0.0.575`,
 such as boards with texts that belong to no part. See the
 [1.4.17 release notes](docs/release-notes-v1.4.17.md).

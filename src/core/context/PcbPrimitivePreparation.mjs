@@ -34,7 +34,8 @@ export class PcbPrimitivePreparation {
             INTERACTION_CACHE.key,
             () => {
                 const model = CircuitJsonPcbPrimitiveBuilder.buildInteraction(
-                    context.model
+                    context.model,
+                    { format: context.source?.format }
                 )
                 PcbPrimitivePreparation.#freeze(model)
                 INTERACTION_OWNERS.set(model, {

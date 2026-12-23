@@ -137,7 +137,11 @@ test('texts of a board that counts y up stay readable and turn counter-clockwise
 })
 
 test('rows of the KiCad and Altium tools are drawn as they count', () => {
-    for (const software of ['KiCad', 'Altium Designer']) {
+    // On the top, KiCad counts angles counter-clockwise and Altium clockwise.
+    for (const [software, turn] of [
+        ['KiCad', /rotate\(-30 5 16\)/],
+        ['Altium Designer', /rotate\(30 5 16\)/]
+    ]) {
         const rows = createBoard(software)
         const document = {
             schema: 'ecad-toolkit.document.v1',
@@ -154,7 +158,7 @@ test('rows of the KiCad and Altium tools are drawn as they count', () => {
         ]
         for (const markup of drawings) {
             assert.doesNotMatch(markup, /data-pcb-y-sum/)
-            assert.match(tag(markup, 'pad_1'), /rotate\(30 5 16\)/)
+            assert.match(tag(markup, 'pad_1'), turn)
             assert.match(tag(markup, 'trace_1'), /y1="16" x2="25" y2="4"/)
         }
     }

@@ -11,6 +11,7 @@ import { CircuitJsonPcbPadPrimitiveModel } from './CircuitJsonPcbPadPrimitiveMod
 import { CircuitJsonPcbPrimitiveFields } from './CircuitJsonPcbPrimitiveFields.mjs'
 import { CircuitJsonPcbPrimitiveIndex } from './CircuitJsonPcbPrimitiveIndex.mjs'
 import { CircuitJsonPcbNetMetadata } from './CircuitJsonPcbNetMetadata.mjs'
+import { CircuitJsonPcbRowTurns } from './CircuitJsonPcbRowTurns.mjs'
 import { CircuitJsonPcbDrawingStyle } from './CircuitJsonPcbDrawingStyle.mjs'
 
 /**
@@ -20,12 +21,16 @@ export class CircuitJsonPcbPrimitiveBuilder {
     /**
      * Builds a normalized PCB primitive model.
      * @param {object | object[]} documentModel Parsed document model.
+     * @param {{ format?: unknown }} [options] Source format of the document, if known.
      * @returns {{ bounds: object, layers: object[], virtualLayers: object[], components: object[], nets: object[], primitives: object[], anchors: object[], diagnostics: object[], airwires: object[], traceLengths: object[], groups: object[], anchorOffsets: object[] }}
      */
-    static build(documentModel) {
+    static build(documentModel, options = {}) {
         return CircuitJsonPcbPrimitiveBuilder.buildComplete(
             documentModel,
-            CircuitJsonPcbPrimitiveBuilder.buildInteraction(documentModel)
+            CircuitJsonPcbPrimitiveBuilder.buildInteraction(
+                documentModel,
+                options
+            )
         )
     }
 
@@ -57,9 +62,10 @@ export class CircuitJsonPcbPrimitiveBuilder {
      * Builds only geometry and selection data required for interaction. It
      * intentionally omits clearance diagnostics, airwires, and report layers.
      * @param {object | object[]} documentModel Parsed document model.
+     * @param {{ format?: unknown }} [options] Source format of the document, if known.
      * @returns {{ bounds: object, layers: object[], virtualLayers: object[], components: object[], nets: object[], primitives: object[], anchors: object[], diagnostics: object[], airwires: object[], traceLengths: object[], groups: object[], anchorOffsets: object[] }} Interaction primitive model.
      */
-    static buildInteraction(documentModel) {
+    static buildInteraction(documentModel, options = {}) {
         const elements = CircuitJsonPcbPrimitiveBuilder.elements(documentModel)
         const index = CircuitJsonPcbPrimitiveIndex.build(elements)
         const boards = CircuitJsonPcbPrimitiveBuilder.#all(index, 'pcb_board')
@@ -93,7 +99,11 @@ export class CircuitJsonPcbPrimitiveBuilder {
         ].filter(Boolean)
         const groupModel = CircuitJsonPcbPrimitiveGroups.build(
             index,
-            primitiveRows,
+            CircuitJsonPcbRowTurns.toBoard(
+                primitiveRows,
+                index.elementsByType.get('source_project_metadata'),
+                options.format
+            ),
             components.rows
         )
         const primitives = CircuitJsonPcbNetMetadata.decoratePrimitives(
@@ -902,7 +912,10 @@ export class CircuitJsonPcbPrimitiveBuilder {
                 end,
                 width
             ),
-            layer: CircuitJsonPcbPrimitiveBuilder.#lineLayer(element),
+            layer: CircuitJsonPcbPrimitiveBuilder.#detailLayer(
+                element,
+                CircuitJsonPcbPrimitiveBuilder.#lineKind(element)
+            ),
             component,
             anchors: [{ point: start }, { point: end }],
             ...CircuitJsonPcbDrawingStyle.fromElement(element),
@@ -919,18 +932,6 @@ export class CircuitJsonPcbPrimitiveBuilder {
         return String(element.type || '').includes('fabrication')
             ? 'fabrication'
             : 'silkscreen'
-    }
-
-    /**
-     * Resolves the display layer for a documentation line.
-     * @param {object} element Source element.
-     * @returns {string}
-     */
-    static #lineLayer(element) {
-        return CircuitJsonPcbPrimitiveBuilder.#detailLayer(
-            element,
-            CircuitJsonPcbPrimitiveBuilder.#lineKind(element)
-        )
     }
 
     /**
