@@ -11,6 +11,7 @@ import { CircuitJsonPcbPadPrimitiveModel } from './CircuitJsonPcbPadPrimitiveMod
 import { CircuitJsonPcbPrimitiveFields } from './CircuitJsonPcbPrimitiveFields.mjs'
 import { CircuitJsonPcbPrimitiveIndex } from './CircuitJsonPcbPrimitiveIndex.mjs'
 import { CircuitJsonPcbNetMetadata } from './CircuitJsonPcbNetMetadata.mjs'
+import { CircuitJsonPcbTextPrimitiveModel } from './CircuitJsonPcbTextPrimitiveModel.mjs'
 import { CircuitJsonPcbRowTurns } from './CircuitJsonPcbRowTurns.mjs'
 import { CircuitJsonPcbDrawingStyle } from './CircuitJsonPcbDrawingStyle.mjs'
 
@@ -761,55 +762,13 @@ export class CircuitJsonPcbPrimitiveBuilder {
         ]
             .flatMap((type) => CircuitJsonPcbPrimitiveBuilder.#all(index, type))
             .flatMap((element) => {
-                const center =
-                    CircuitJsonPcbPrimitiveFields.center(element) ||
-                    CircuitJsonPcbPrimitiveFields.point(element.anchor_position)
-                if (!center) return []
-                const size = CircuitJsonUnits.length(
-                    element.font_size ?? element.fontSize ?? element.height,
-                    1
+                const text = CircuitJsonPcbTextPrimitiveModel.build(
+                    element,
+                    componentsByPcbId
                 )
-                const component = componentsByPcbId.get(
-                    String(element.pcb_component_id || '').trim()
-                )
-                const bounds = CircuitJsonPcbPrimitiveGeometry.centerBounds(
-                    center,
-                    Math.max(
-                        String(element.text || '').length * size * 0.6,
-                        size
-                    ),
-                    size
-                )
-                const primitive = CircuitJsonPcbPrimitiveBuilder.#primitive({
-                    id: CircuitJsonIndexer.getElementId(element),
-                    kind: CircuitJsonPcbPrimitiveBuilder.#textKind(element),
-                    text: String(element.text || ''),
-                    x: center.x,
-                    y: center.y,
-                    fontSize: size,
-                    anchorAlignment: String(
-                        element.anchor_alignment ||
-                            element.anchorAlignment ||
-                            ''
-                    ).trim(),
-                    isKnockout:
-                        element.is_knockout === true ||
-                        element.isKnockout === true,
-                    rotation: CircuitJsonUnits.angle(element.ccw_rotation, 0),
-                    bounds,
-                    layer: CircuitJsonPcbPrimitiveBuilder.#detailLayer(
-                        element,
-                        CircuitJsonPcbPrimitiveBuilder.#textKind(element)
-                    ),
-                    component,
-                    netName: CircuitJsonPcbPrimitiveFields.netName(
-                        element,
-                        null
-                    ),
-                    anchors: [{ point: center }],
-                    ...CircuitJsonPcbDrawingStyle.fromElement(element),
-                    source: element
-                })
+                if (!text) return []
+                const primitive =
+                    CircuitJsonPcbPrimitiveBuilder.#primitive(text)
                 if (element.type !== 'pcb_silkscreen_text') return [primitive]
 
                 return [
@@ -941,25 +900,11 @@ export class CircuitJsonPcbPrimitiveBuilder {
      * @returns {string}
      */
     static #detailLayer(element, kind) {
-        if (kind === 'copper-text') {
-            return CircuitJsonPcbPrimitiveFields.layer(element.layer)
-        }
         const side =
             CircuitJsonPcbPrimitiveFields.side(
                 CircuitJsonPcbPrimitiveFields.layer(element.layer)
             ) || 'top'
         return side + (kind === 'fabrication' ? '_fabrication' : '_silkscreen')
-    }
-
-    /**
-     * Resolves a normalized text primitive kind.
-     * @param {object} element Text element.
-     * @returns {string}
-     */
-    static #textKind(element) {
-        if (element.type === 'pcb_copper_text') return 'copper-text'
-        if (element.type === 'pcb_fabrication_note_text') return 'fabrication'
-        return 'silkscreen_text'
     }
 
     /**

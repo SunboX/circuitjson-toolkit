@@ -4,6 +4,7 @@ import { CircuitJsonPcbPrimitiveGeometry } from './CircuitJsonPcbPrimitiveGeomet
 import { CircuitJsonPcbPrimitiveFields } from './CircuitJsonPcbPrimitiveFields.mjs'
 import { CircuitJsonPcbTraceLengthModel } from './CircuitJsonPcbTraceLengthModel.mjs'
 import { CircuitJsonPcbDrawingStyle } from './CircuitJsonPcbDrawingStyle.mjs'
+import { CircuitJsonPcbTextPrimitiveModel } from './CircuitJsonPcbTextPrimitiveModel.mjs'
 
 /** Builds derived and documentation PCB primitives from CircuitJSON rows. */
 export class CircuitJsonPcbPrimitiveArtwork {
@@ -330,13 +331,11 @@ export class CircuitJsonPcbPrimitiveArtwork {
      */
     static #documentationPrimitives(element, kind, componentsByPcbId) {
         if (element.text !== undefined) {
-            return [
-                CircuitJsonPcbPrimitiveArtwork.#textPrimitive(
-                    element,
-                    kind,
-                    componentsByPcbId
-                )
-            ].filter(Boolean)
+            const text = CircuitJsonPcbTextPrimitiveModel.build(
+                element,
+                componentsByPcbId
+            )
+            return text ? [CircuitJsonPcbPrimitiveArtwork.#primitive(text)] : []
         }
         if (CircuitJsonPcbPrimitiveArtwork.#isOpenPath(element)) {
             return CircuitJsonPcbPrimitiveArtwork.#openLinePrimitives(
@@ -468,46 +467,6 @@ export class CircuitJsonPcbPrimitiveArtwork {
             anchors: points.length
                 ? points.map((point) => ({ point }))
                 : CircuitJsonPcbPrimitiveGeometry.cornerAnchors(bounds),
-            ...CircuitJsonPcbDrawingStyle.fromElement(element),
-            source: element
-        })
-    }
-
-    /**
-     * Builds one text primitive.
-     * @param {object} element Element row.
-     * @param {string} kind Primitive kind.
-     * @param {Map<string, object>} componentsByPcbId Component lookup.
-     * @returns {object | null}
-     */
-    static #textPrimitive(element, kind, componentsByPcbId) {
-        const center = CircuitJsonPcbPrimitiveFields.center(element)
-        if (!center) return null
-        const fontSize = CircuitJsonUnits.length(
-            element.font_size ?? element.height,
-            1
-        )
-        const bounds = CircuitJsonPcbPrimitiveGeometry.centerBounds(
-            center,
-            Math.max(
-                String(element.text || '').length * fontSize * 0.6,
-                fontSize
-            ),
-            fontSize
-        )
-        return CircuitJsonPcbPrimitiveArtwork.#primitive({
-            id: CircuitJsonIndexer.getElementId(element),
-            kind,
-            text: String(element.text || ''),
-            x: center.x,
-            y: center.y,
-            fontSize,
-            bounds,
-            layer: CircuitJsonPcbPrimitiveArtwork.#detailLayer(element, kind),
-            component: componentsByPcbId.get(
-                String(element.pcb_component_id || '').trim()
-            ),
-            anchors: [{ point: center }],
             ...CircuitJsonPcbDrawingStyle.fromElement(element),
             source: element
         })

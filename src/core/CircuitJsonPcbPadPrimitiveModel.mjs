@@ -1,5 +1,14 @@
 import { CircuitJsonUnits } from './CircuitJsonUnits.mjs'
 
+const ROUND_SHAPES = new Set([
+    'capsule',
+    'circle',
+    'oval',
+    'pill',
+    'rotated_pill'
+])
+const ROUNDED_SHAPES = new Set(['rounded_rect', 'roundrect'])
+
 /**
  * Normalizes SMT pad shape metadata for PCB primitive builders.
  */
@@ -42,6 +51,7 @@ export class CircuitJsonPcbPadPrimitiveModel {
             element.radius ??
                 element.corner_radius ??
                 element.cornerRadius ??
+                element.rect_border_radius ??
                 element.border_radius ??
                 element.borderRadius
         )
@@ -55,14 +65,8 @@ export class CircuitJsonPcbPadPrimitiveModel {
      * @returns {number}
      */
     static #defaultRadius(shape, width, height) {
-        if (
-            shape === 'circle' ||
-            shape === 'pill' ||
-            shape === 'rotated_pill'
-        ) {
-            return Math.min(width, height) / 2
-        }
-        if (shape === 'rounded_rect') {
+        if (ROUND_SHAPES.has(shape)) return Math.min(width, height) / 2
+        if (ROUNDED_SHAPES.has(shape)) {
             return Math.min(width, height) * 0.18
         }
         return 0

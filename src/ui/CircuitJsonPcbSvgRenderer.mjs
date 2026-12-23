@@ -221,11 +221,7 @@ export class CircuitJsonPcbSvgRenderer {
             '" height="' +
             CircuitJsonPcbSvgRenderer.#formatNumber(primitive.bounds.height) +
             '" rx="' +
-            CircuitJsonPcbSvgRenderer.#formatNumber(
-                primitive.radius ||
-                    Math.min(primitive.bounds.width, primitive.bounds.height) *
-                        0.18
-            ) +
+            CircuitJsonPcbSvgRenderer.#formatNumber(primitive.radius || 0) +
             '"' +
             CircuitJsonPcbSvgRenderer.#rotationAttribute(primitive) +
             '></rect>'

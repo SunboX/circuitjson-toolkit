@@ -173,6 +173,12 @@ anchor positions. The narrower upstream anchor on board and fabrication notes
 must remain `center` or a corner; renderers use the source anchor when they
 need the exact edge-center placement.
 
+`font_width` and `font_height` are the size of capital letters, while `font_size`
+alone is the size of a font. The board drawing gives letters exactly that size.
+`source_layer` tells what a board note is: names of silkscreen and copper layers
+make it part of the artwork on that layer, all other notes stay notes. Hidden
+texts are kept in the rows and left out of the drawing.
+
 ## Assets and diagnostics
 
 Assets have exact `id`, `kind`, `name`, `mediaType`, `byteLength`, `data`, and

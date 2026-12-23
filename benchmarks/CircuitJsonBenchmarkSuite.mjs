@@ -134,7 +134,7 @@ export class CircuitJsonBenchmarkSuite {
                 definition.interactiveBoard
             )
         const renderDocument = CircuitJsonLegacyNormalizer.normalize(
-            structuredClone(interactiveDocument),
+            CircuitJsonBenchmarkSuite.#withRoundCorners(interactiveDocument),
             { owned: true }
         )
         const netlistDocument = SyntheticCircuitJsonFactory.netlistDocument(
@@ -172,6 +172,24 @@ export class CircuitJsonBenchmarkSuite {
             largeText,
             netlistPads
         }
+    }
+
+    /**
+     * States the round corners that the frozen baseline gave to every angular
+     * pad, so both runs draw the same picture.
+     * @param {object[]} elements Fixture rows.
+     * @returns {object[]} Copied rows.
+     */
+    static #withRoundCorners(elements) {
+        const copies = structuredClone(elements)
+        for (const element of copies) {
+            if (element.type !== 'pcb_smtpad' || element.shape !== 'rect') {
+                continue
+            }
+            element.corner_radius =
+                Math.min(element.width, element.height) * 0.18
+        }
+        return copies
     }
 
     /**

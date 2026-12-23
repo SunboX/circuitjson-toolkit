@@ -509,13 +509,19 @@ export class PcbInteractionPrimitiveModel {
                 tolerance
             )
         }
-        if (['rounded_rect', 'roundrect'].includes(shape)) {
+        // Rectangles of any name can have round corners. Drilled pads state them
+        // in a field of their own.
+        const radius = PcbInteractionPrimitiveModel.#number(
+            primitive.radius ?? primitive.cornerRadius,
+            0
+        )
+        if (radius > 0) {
             return PcbInteractionPrimitiveModel.#roundedRectHit(
                 local,
                 center,
                 width,
                 height,
-                PcbInteractionPrimitiveModel.#number(primitive.radius, 0),
+                radius,
                 tolerance
             )
         }
