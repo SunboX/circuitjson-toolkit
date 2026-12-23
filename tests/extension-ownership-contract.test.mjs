@@ -17,13 +17,21 @@ const MULTI_DOCUMENT_COUNT = 12
 const MULTI_DOCUMENT_VALUE_COUNT = 180_000
 const LARGE_PROJECT_DOCUMENT_VALUE_COUNT = 2_100_000
 const LARGE_EXTENSION_VALUE_COUNT = 5_100_000
-const OVERSIZED_EXTENSION_VALUE_COUNT = 8_000_000
-const OVERSIZED_PROJECT_DOCUMENT_VALUE_COUNT = 10_000_000
+const OVERSIZED_EXTENSION_VALUE_COUNT = 40_000_000
+const OVERSIZED_PROJECT_DOCUMENT_VALUE_COUNT = 1_000_000
+const OVERSIZED_RESULT_VALUE_COUNT = 50_000_000
+const LARGE_BOARD_VALUE_COUNT = 12_000_000
+const OVERSIZED_BUCKET_VALUE_COUNT = 1_000
 const FORGED_RESULT_VALUE_COUNT = 2_100_000
-const SHARED_DOCUMENT_VALUE_COUNT = 3_340_000
+const SHARED_DOCUMENT_VALUE_COUNT = 334_000
 const NEAR_PROJECT_METADATA_VALUE_COUNT = 1_999_945
 const PROJECT_TEXT_DOCUMENT_COUNT = 13
-const PROJECT_SHARED_TEXT_LENGTH = 10_000_000
+const PROJECT_SHARED_TEXT_LENGTH = 20_000_000
+// The accounting rules are the same at any ceiling, and low ones are quick.
+const LOW_CEILINGS = Object.freeze({
+    documentValues: 1_000_000,
+    projectValues: 1_600_000
+})
 
 /**
  * Builds a realistic large source-owned native extension graph.
@@ -91,6 +99,19 @@ function createValueBuckets(valueCount, value) {
         new Array(firstCount).fill(value),
         new Array(valueCount - firstCount).fill(value)
     ]
+}
+
+/**
+ * Builds an extension above a ceiling from many small buckets, which takes
+ * less memory than few large ones.
+ * @param {number} valueCount Total scalar value count.
+ * @returns {number[][]} Dense value buckets.
+ */
+function createOversizedBuckets(valueCount) {
+    return Array.from(
+        { length: valueCount / OVERSIZED_BUCKET_VALUE_COUNT },
+        () => new Array(OVERSIZED_BUCKET_VALUE_COUNT).fill(0)
+    )
 }
 
 /**
@@ -397,14 +418,20 @@ test('individually bounded documents survive a multi-document worker result roun
 test('project worker results retain the per-document value ceiling', () => {
     const project = createOversizedDocumentProject()
 
-    assert.throws(() => WorkerRequestData.prepareResult(project), {
-        name: 'TypeError',
-        message: 'Worker request data is too large.'
-    })
-    assert.throws(() => WorkerRequestData.prepareResponse(project), {
-        name: 'TypeError',
-        message: 'Worker request data is too large.'
-    })
+    assert.throws(
+        () => WorkerRequestData.prepareResult(project, LOW_CEILINGS),
+        {
+            name: 'TypeError',
+            message: 'Worker request data is too large.'
+        }
+    )
+    assert.throws(
+        () => WorkerRequestData.prepareResponse(project, LOW_CEILINGS),
+        {
+            name: 'TypeError',
+            message: 'Worker request data is too large.'
+        }
+    )
 })
 
 test('schema strings do not elevate structurally invalid result candidates', () => {
@@ -457,14 +484,20 @@ test('project documents account reused graphs within each document boundary', ()
     )
     const project = ProjectResult.create({ documents })
 
-    assert.throws(() => WorkerRequestData.prepareResult(project), {
-        name: 'TypeError',
-        message: 'Worker request data is too large.'
-    })
-    assert.throws(() => WorkerRequestData.prepareResponse(project), {
-        name: 'TypeError',
-        message: 'Worker request data is too large.'
-    })
+    assert.throws(
+        () => WorkerRequestData.prepareResult(project, LOW_CEILINGS),
+        {
+            name: 'TypeError',
+            message: 'Worker request data is too large.'
+        }
+    )
+    assert.throws(
+        () => WorkerRequestData.prepareResponse(project, LOW_CEILINGS),
+        {
+            name: 'TypeError',
+            message: 'Worker request data is too large.'
+        }
+    )
 })
 
 test('project metadata accounts document aliases independently of field order', () => {
@@ -537,14 +570,20 @@ test('project re-account visits remain bounded across many shared documents', ()
             })
         )
     })
-    assert.throws(() => WorkerRequestData.prepareResult(oversizedProject), {
-        name: 'TypeError',
-        message: 'Worker request data is too large.'
-    })
-    assert.throws(() => WorkerRequestData.prepareResponse(oversizedProject), {
-        name: 'TypeError',
-        message: 'Worker request data is too large.'
-    })
+    assert.throws(
+        () => WorkerRequestData.prepareResult(oversizedProject, LOW_CEILINGS),
+        {
+            name: 'TypeError',
+            message: 'Worker request data is too large.'
+        }
+    )
+    assert.throws(
+        () => WorkerRequestData.prepareResponse(oversizedProject, LOW_CEILINGS),
+        {
+            name: 'TypeError',
+            message: 'Worker request data is too large.'
+        }
+    )
 })
 
 test('project metadata charges documents-array aliases in either field order', () => {
@@ -649,10 +688,55 @@ test('project results use a bounded byte ceiling above standalone results', () =
 })
 
 test('extension ownership retains its bounded item ceiling', () => {
+    const largeBoard = createDocument({
+        values: createOversizedBuckets(LARGE_BOARD_VALUE_COUNT)
+    })
+    assert.equal(
+        largeBoard.extensions.altium.native.values.length,
+        LARGE_BOARD_VALUE_COUNT / OVERSIZED_BUCKET_VALUE_COUNT
+    )
     assert.throws(
-        () => createNeutralExtensionDocument(OVERSIZED_EXTENSION_VALUE_COUNT),
+        () =>
+            createDocument({
+                values: createOversizedBuckets(OVERSIZED_EXTENSION_VALUE_COUNT)
+            }),
         /Canonical extension data is too large/u
     )
+})
+
+test('worker results keep a fixed value ceiling that callers can only lower', () => {
+    const oversized = createWorkerDocument('beyond-ceiling', {
+        values: createOversizedBuckets(OVERSIZED_RESULT_VALUE_COUNT)
+    })
+    assert.throws(
+        () =>
+            WorkerRequestData.prepareResult(oversized, {
+                documentValues: Infinity,
+                projectValues: Infinity
+            }),
+        { name: 'TypeError', message: 'Worker request data is too large.' }
+    )
+
+    const largeBoard = createWorkerDocument('large-board', {
+        values: createOversizedBuckets(LARGE_BOARD_VALUE_COUNT)
+    })
+    assert.equal(
+        WorkerRequestData.prepareResult(largeBoard).value.extensions.neutral
+            .values.length,
+        LARGE_BOARD_VALUE_COUNT / OVERSIZED_BUCKET_VALUE_COUNT
+    )
+
+    const small = createWorkerDocument('small', { values: [1, 2, 3] })
+    assert.deepEqual(WorkerRequestData.prepareResult(small).value, small)
+    for (const prepare of [
+        WorkerRequestData.prepareResult,
+        WorkerRequestData.prepareResponse
+    ]) {
+        assert.throws(() => prepare(small, { documentValues: 10 }), {
+            name: 'TypeError',
+            message: 'Worker request data is too large.'
+        })
+    }
 })
 
 test('bounded extension binaries use the byte ceiling instead of graph items', () => {

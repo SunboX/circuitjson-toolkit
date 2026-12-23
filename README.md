@@ -135,6 +135,9 @@ Version 1.4.23 keeps copper on inner layers below the eighth inside of the board
 Version 1.4.24 draws the texts that belong to the board itself, and pads with sharp corners. See
 the [1.4.24 release notes](docs/release-notes-v1.4.24.md).
 
+Version 1.4.26 takes boards with very large copper areas. See the
+[1.4.26 release notes](docs/release-notes-v1.4.26.md).
+
 Version 1.4.17 opens files of every `circuit-json` version from `0.0.446` to `0.0.575`,
 such as boards with texts that belong to no part. See the
 [1.4.17 release notes](docs/release-notes-v1.4.17.md).
@@ -184,7 +187,7 @@ const model = document.model
 - Strict `ecad-toolkit.worker.v1` parsing/project protocol with progress,
   cancellation, and controlled buffer transfer
 - One-pass ownership for selected source extensions, with a separate 128 MiB /
-  4,000,000-item bound and exact direct/worker result parity
+  40,000,000-item bound and exact direct/worker result parity
 - Cooperative structured-clone preparation with in-place ordinary records and
   clean alias/cycle-preserving dense-array normalization
 - Machine-readable capability inventory and packed downstream conformance
@@ -324,10 +327,10 @@ falls back to direct execution only when worker construction is unavailable;
 explicit worker and runtime failures remain visible.
 
 Selected source-native extensions are captured once into an immutable owned
-snapshot. Their separate 128 MiB payload and 4,000,000-item ceilings permit
+snapshot. Their separate 128 MiB payload and 40,000,000-item ceilings permit
 realistic renderer/model graphs. Canonical standalone documents remain within
-a 250 MB result ceiling, while exact multi-document project envelopes use a
-256 MiB aggregate ceiling plus independent 250 MB per-document and metadata
+a 500 MB result ceiling, while exact multi-document project envelopes use a
+512 MiB aggregate ceiling plus independent 500 MB per-document and metadata
 ceilings. Item and repeated-alias work budgets remain separately bounded; an
 over-limit extension or result fails visibly instead of being silently
 truncated. Binary extension values remain byte-backed and return defensive

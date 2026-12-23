@@ -85,11 +85,11 @@ make the common shape smaller.
 
 Validated source documents own selected extension values as one deeply
 immutable, descriptor-safe snapshot. This uses a distinct 128 MiB payload and
-8,000,000-item ceiling so large native renderer graphs do not inherit the
+40,000,000-item ceiling so large native renderer graphs do not inherit the
 compact metadata limit. The shared worker protocol applies the same ownership
 boundary after structured cloning. Canonical standalone documents retain a
-10,000,000-value and 250 MB byte ceiling; exact multi-document projects use a
-16,000,000-value and 256 MiB aggregate ceiling with independent 250 MB document
+50,000,000-value and 500 MB byte ceiling; exact multi-document projects use a
+80,000,000-value and 512 MiB aggregate ceiling with independent 500 MB document
 and project-metadata limits. Binary
 values preserve their `ArrayBuffer`/typed-view shape behind defensive copy
 access, so payload bytes do not inflate into one JavaScript number per byte.

@@ -11,13 +11,14 @@ const STRUCTURED_CLONE = globalThis.structuredClone
 const MAX_REQUEST_BYTES = 100_000_000
 const MAX_REQUEST_DEPTH = 256
 const MAX_REQUEST_VALUES = 100_000
-const MAX_RESULT_BYTES = 250_000_000
+const MAX_RESULT_BYTES = 500_000_000
 const MAX_RESULT_VALUES = 2_000_000
-const MAX_DOCUMENT_RESULT_VALUES = 10_000_000
+// Boards with many filled zones hold about thirty million values.
+const MAX_DOCUMENT_RESULT_VALUES = 50_000_000
 // Project documents retain the single-result ceiling independently while this
 // aggregate ceiling bounds total worker traversal regardless of document count.
-const MAX_PROJECT_RESULT_VALUES = 16_000_000
-const MAX_PROJECT_RESULT_BYTES = 256 * 1024 * 1024
+const MAX_PROJECT_RESULT_VALUES = 80_000_000
+const MAX_PROJECT_RESULT_BYTES = 512 * 1024 * 1024
 
 /**
  * Validates and prepares bounded structured-clone worker request data.
@@ -70,10 +71,12 @@ export class WorkerRequestData {
     /**
      * Prepares a bounded worker-owned result and transfers all safe buffers.
      * @param {unknown} value Worker result.
+     * @param {{ documentValues?: number, projectValues?: number }} [ceilings] Ceilings below the fixed ones.
      * @returns {{ value: unknown, transfer: Transferable[] }} Prepared result.
      */
-    static prepareResult(value) {
+    static prepareResult(value, ceilings = {}) {
         return WorkerRequestData.#prepare(value, {
+            ...WorkerRequestData.#resultCeilings(ceilings),
             bytes: MAX_RESULT_BYTES,
             copyBinary: false,
             output: true,
@@ -87,11 +90,13 @@ export class WorkerRequestData {
     /**
      * Creates an owned accessor-free snapshot of one received worker result.
      * @param {unknown} value Received result candidate.
+     * @param {{ documentValues?: number, projectValues?: number }} [ceilings] Ceilings below the fixed ones.
      * @returns {unknown} Owned clone-safe result data.
      */
-    static prepareResponse(value) {
+    static prepareResponse(value, ceilings = {}) {
         const received = NativeParserWorkerTransport.consumeResult(value)
         return WorkerRequestData.#prepare(received ? received.value : value, {
+            ...WorkerRequestData.#resultCeilings(ceilings),
             bytes: MAX_RESULT_BYTES,
             copyBinary: !received,
             output: true,
@@ -104,9 +109,29 @@ export class WorkerRequestData {
     }
 
     /**
+     * Resolves the value ceilings of one result. Callers may lower the fixed
+     * ceilings but never raise them.
+     * @param {{ documentValues?: number, projectValues?: number }} ceilings Requested ceilings.
+     * @returns {{ documentValues: number, projectValues: number }} Ceilings to apply.
+     */
+    static #resultCeilings(ceilings) {
+        const {
+            documentValues = MAX_DOCUMENT_RESULT_VALUES,
+            projectValues = MAX_PROJECT_RESULT_VALUES
+        } = ceilings
+        return {
+            documentValues: Math.min(
+                documentValues,
+                MAX_DOCUMENT_RESULT_VALUES
+            ),
+            projectValues: Math.min(projectValues, MAX_PROJECT_RESULT_VALUES)
+        }
+    }
+
+    /**
      * Runs the shared bounded structured-data preparation pass.
      * @param {unknown} value Data candidate.
-     * @param {{ bytes: number, copyBinary: boolean, output: boolean, standardBuiltins?: boolean, strictDescriptors: boolean, transferInput: boolean, trustProof: boolean, values: number }} limits Preparation limits.
+     * @param {{ bytes: number, copyBinary: boolean, documentValues?: number, output: boolean, projectValues?: number, standardBuiltins?: boolean, strictDescriptors: boolean, transferInput: boolean, trustProof: boolean, values: number }} limits Preparation limits.
      * @returns {{ value: unknown, transfer: Transferable[] }} Prepared data.
      */
     static #prepare(value, limits) {
@@ -118,7 +143,9 @@ export class WorkerRequestData {
             documentValues: null,
             maxBytes: limits.bytes,
             maxDocumentBytes: limits.bytes,
-            maxDocumentValues: MAX_DOCUMENT_RESULT_VALUES,
+            maxDocumentValues:
+                limits.documentValues ?? MAX_DOCUMENT_RESULT_VALUES,
+            maxProjectValues: limits.projectValues ?? MAX_PROJECT_RESULT_VALUES,
             maxUnscopedBytes: limits.bytes,
             maxUnscopedValues: limits.values,
             maxValues: limits.values,
@@ -307,7 +334,7 @@ export class WorkerRequestData {
             WorkerResultShape.project(descriptors, keys)
         if (projectResult) {
             state.maxBytes = MAX_PROJECT_RESULT_BYTES
-            state.maxValues = MAX_PROJECT_RESULT_VALUES
+            state.maxValues = state.maxProjectValues
             state.projectResult = true
             state.unscopedAccounted = new WeakSet([value])
             state.unscopedBytes = state.bytes
@@ -316,7 +343,7 @@ export class WorkerRequestData {
         const canonicalDocumentResult =
             state.output && WorkerResultShape.document(descriptors, keys)
         if (depth === 0 && canonicalDocumentResult) {
-            state.maxValues = MAX_DOCUMENT_RESULT_VALUES
+            state.maxValues = state.maxDocumentValues
         }
         const provenDocumentResult =
             state.output &&
@@ -458,7 +485,7 @@ export class WorkerRequestData {
             document,
             state.strictDescriptors
         )
-            ? MAX_DOCUMENT_RESULT_VALUES
+            ? previousMaxDocumentValues
             : state.maxUnscopedValues
         state.documentAccounted = new WeakSet()
         state.documentBytes = 0

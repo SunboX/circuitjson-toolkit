@@ -97,7 +97,9 @@ Extension ownership tests use a realistic native graph above the former
 compact-metadata item ceiling. They require one bounded immutable capture,
 mutation isolation, a direct capture under two seconds, exact worker-result
 round-trip behavior, and visible rejection beyond the separate 128 MiB
-extension payload ceiling. A 3 MiB binary regression additionally requires
+extension payload ceiling and the 40,000,000-item ceiling. The rules by which
+projects count reused graphs are tested with lowered ceilings, which are quick to
+reach. A 3 MiB binary regression additionally requires
 byte-backed `Uint8Array` shape, defensive-copy mutation isolation, direct and
 worker parity, bounded elapsed time, and bounded JavaScript heap growth.
 An isolated inspector regression pauses on all thrown exceptions and requires

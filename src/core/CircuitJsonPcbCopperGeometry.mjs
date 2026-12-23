@@ -269,8 +269,8 @@ export class CircuitJsonPcbCopperGeometry {
             return 0
         }
         return (
-            Math.min(
-                ...CircuitJsonPcbCopperGeometry.#edges(polygon).map((edge) =>
+            CircuitJsonPcbCopperGeometry.#smallest(
+                CircuitJsonPcbCopperGeometry.#edges(polygon).map((edge) =>
                     CircuitJsonPcbCopperGeometry.#pointSegmentDistance(
                         circle.center,
                         edge[0],
@@ -297,8 +297,8 @@ export class CircuitJsonPcbCopperGeometry {
         ) {
             return 0
         }
-        const distance = Math.min(
-            ...CircuitJsonPcbCopperGeometry.#edges(polygon).map((edge) =>
+        const distance = CircuitJsonPcbCopperGeometry.#smallest(
+            CircuitJsonPcbCopperGeometry.#edges(polygon).map((edge) =>
                 CircuitJsonPcbCopperGeometry.#segmentDistance(
                     capsule.start,
                     capsule.end,
@@ -327,9 +327,12 @@ export class CircuitJsonPcbCopperGeometry {
         ) {
             return 0
         }
-        return Math.min(
-            ...CircuitJsonPcbCopperGeometry.#edges(left).flatMap((leftEdge) =>
-                CircuitJsonPcbCopperGeometry.#edges(right).map((rightEdge) =>
+        const rightEdges = CircuitJsonPcbCopperGeometry.#edges(right)
+        let distance = Infinity
+        for (const leftEdge of CircuitJsonPcbCopperGeometry.#edges(left)) {
+            for (const rightEdge of rightEdges) {
+                distance = Math.min(
+                    distance,
                     CircuitJsonPcbCopperGeometry.#segmentDistance(
                         leftEdge[0],
                         leftEdge[1],
@@ -337,8 +340,23 @@ export class CircuitJsonPcbCopperGeometry {
                         rightEdge[1]
                     )
                 )
-            )
-        )
+            }
+        }
+        return distance
+    }
+
+    /**
+     * Returns the smallest distance. Copper areas may have more edges than one
+     * call may take arguments, so they are compared one by one.
+     * @param {number[]} distances Distances.
+     * @returns {number} Smallest distance, or Infinity without distances.
+     */
+    static #smallest(distances) {
+        let smallest = Infinity
+        for (const distance of distances) {
+            smallest = Math.min(smallest, distance)
+        }
+        return smallest
     }
 
     /**

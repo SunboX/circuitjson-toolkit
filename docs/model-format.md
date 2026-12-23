@@ -116,16 +116,16 @@ must not duplicate the CircuitJSON model or keep a renamed renderer model.
 Default parsing excludes raw/base64/full-payload graphs.
 
 When a caller explicitly selects a native extension, the toolkit captures and
-freezes that graph once under a distinct ceiling of 8,000,000 structured items
+freezes that graph once under a distinct ceiling of 40,000,000 structured items
 and 128 MiB of string or binary content. The ceiling is shared across the
 selected namespace and applies equally after worker transfer. A document that
 is rebuilt around parts of an adopted extension keeps these parts as they are,
 and they still count toward the ceiling. Canonical
-standalone documents allow the extension plus envelope overhead within ten
-million result values and 250 MB. Exact project envelopes allow sixteen million
-aggregate values and 256 MiB, while each document stays within ten million
-values and 250 MB and non-document project metadata stays within two million
-values and 250 MB. Reused graphs are charged independently to each local scope,
+standalone documents allow the extension plus envelope overhead within fifty
+million result values and 500 MB. Exact project envelopes allow eighty million
+aggregate values and 512 MiB, while each document stays within fifty million
+values and 500 MB and non-document project metadata stays within two million
+values and 500 MB. Reused graphs are charged independently to each local scope,
 and repeated accounting work is itself bounded by the aggregate project
 budget. Oversized graphs are rejected; they are never truncated or partially
 retained. Binary extension values remain byte-backed with their common
