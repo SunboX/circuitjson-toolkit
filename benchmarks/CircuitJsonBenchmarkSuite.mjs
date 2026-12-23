@@ -121,13 +121,25 @@ export class CircuitJsonBenchmarkSuite {
     }
 
     /**
-     * Returns the frozen cases ready to run against the toolkit under test.
+     * Returns frozen cases ready to run against the toolkit under test.
+     * @param {string[]} [ids] Needed cases, all by default.
      * @returns {Record<string, any>[]} Executable benchmark cases.
      */
-    static cases() {
+    static cases(ids) {
         const catalog = BenchmarkCaseCatalog.load()
-        const fixture = CircuitJsonBenchmarkSuite.#fixture(catalog.fixture)
-        return catalog.cases.map((definition) =>
+        const definitions = catalog.cases.filter(
+            ({ id }) => !ids || ids.includes(id)
+        )
+        const parses = definitions.some(
+            ({ workload }) => workload.operation === 'parse-and-index'
+        )
+        // The large document takes most of the time and serves one case only.
+        const fixture = CircuitJsonBenchmarkSuite.#fixture(
+            parses
+                ? catalog.fixture
+                : { ...catalog.fixture, largeDocument: { elementCount: 0 } }
+        )
+        return definitions.map((definition) =>
             CircuitJsonBenchmarkSuite.#benchmarkCase(
                 definition,
                 fixture,

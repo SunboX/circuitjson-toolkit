@@ -265,6 +265,32 @@ test('benchmark comparison enforces timing and clone release gates', async () =>
     assert.match(rejected.failures[0], /parse-context-50000/u)
 })
 
+test('times recorded in another environment never decide a comparison', async () => {
+    const baseline = await readJson('benchmarks/baseline-v1.0.17.json')
+    const current = passingCurrentReport(baseline)
+    current.environment = { ...current.environment, node: 'v22.23.4' }
+
+    const comparison = compareBenchmarkReports(current, baseline)
+    const timings = comparison.gates.filter((gate) =>
+        gate.kind.includes('-time-')
+    )
+    assert.equal(comparison.recordedTimesApply, false)
+    assert.equal(comparison.passed, false)
+    assert.equal(timings.length, baseline.cases.length)
+    assert.equal(
+        timings.some((gate) => gate.passed),
+        false
+    )
+    assert.equal(comparison.failures.length, timings.length)
+    assert.match(comparison.failures[0], /needs paired runs/u)
+
+    current.environment = { node: 'v22.23.4' }
+    assert.throws(
+        () => compareBenchmarkReports(current, baseline),
+        /current benchmark report/iu
+    )
+})
+
 test('comparison rejects every internally rechecksummed historical mutation', async () => {
     const original = await readJson('benchmarks/baseline-v1.0.17.json')
     const current = passingCurrentReport(original)

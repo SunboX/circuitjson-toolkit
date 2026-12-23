@@ -26,12 +26,17 @@ export class CircuitJsonPcbPrimitiveBuilder {
      * @returns {{ bounds: object, layers: object[], virtualLayers: object[], components: object[], nets: object[], primitives: object[], anchors: object[], diagnostics: object[], airwires: object[], traceLengths: object[], groups: object[], anchorOffsets: object[] }}
      */
     static build(documentModel, options = {}) {
+        // Both steps read the same rows, so they share one validated index.
+        const index = CircuitJsonPcbPrimitiveIndex.build(
+            CircuitJsonPcbPrimitiveBuilder.elements(documentModel)
+        )
         return CircuitJsonPcbPrimitiveBuilder.buildComplete(
             documentModel,
-            CircuitJsonPcbPrimitiveBuilder.buildInteraction(
-                documentModel,
-                options
-            )
+            CircuitJsonPcbPrimitiveBuilder.buildInteraction(documentModel, {
+                ...options,
+                index
+            }),
+            { index }
         )
     }
 
@@ -63,12 +68,15 @@ export class CircuitJsonPcbPrimitiveBuilder {
      * Builds only geometry and selection data required for interaction. It
      * intentionally omits clearance diagnostics, airwires, and report layers.
      * @param {object | object[]} documentModel Parsed document model.
-     * @param {{ format?: unknown }} [options] Source format of the document, if known.
+     * @param {{ format?: unknown, index?: object }} [options] Source format of the document, if known, and its element index, if prepared.
      * @returns {{ bounds: object, layers: object[], virtualLayers: object[], components: object[], nets: object[], primitives: object[], anchors: object[], diagnostics: object[], airwires: object[], traceLengths: object[], groups: object[], anchorOffsets: object[] }} Interaction primitive model.
      */
     static buildInteraction(documentModel, options = {}) {
-        const elements = CircuitJsonPcbPrimitiveBuilder.elements(documentModel)
-        const index = CircuitJsonPcbPrimitiveIndex.build(elements)
+        const index =
+            options.index ||
+            CircuitJsonPcbPrimitiveIndex.build(
+                CircuitJsonPcbPrimitiveBuilder.elements(documentModel)
+            )
         const boards = CircuitJsonPcbPrimitiveBuilder.#all(index, 'pcb_board')
         const components =
             CircuitJsonPcbPrimitiveBuilder.#componentLookups(index)
@@ -139,11 +147,15 @@ export class CircuitJsonPcbPrimitiveBuilder {
      * without rebuilding its renderer-neutral geometry.
      * @param {object | object[]} documentModel Parsed document model.
      * @param {Record<string, any>} interactionModel Prepared interaction model.
+     * @param {{ index?: object }} [options] Element index, if prepared.
      * @returns {{ bounds: object, layers: object[], virtualLayers: object[], components: object[], nets: object[], primitives: object[], anchors: object[], diagnostics: object[], airwires: object[], traceLengths: object[], groups: object[], anchorOffsets: object[] }} Complete primitive model.
      */
-    static buildComplete(documentModel, interactionModel) {
-        const elements = CircuitJsonPcbPrimitiveBuilder.elements(documentModel)
-        const index = CircuitJsonPcbPrimitiveIndex.build(elements)
+    static buildComplete(documentModel, interactionModel, options = {}) {
+        const index =
+            options.index ||
+            CircuitJsonPcbPrimitiveIndex.build(
+                CircuitJsonPcbPrimitiveBuilder.elements(documentModel)
+            )
         const components =
             CircuitJsonPcbPrimitiveBuilder.#componentLookups(index)
         const areaDiagnostics = CircuitJsonPcbZonePrimitiveBuilder.build(

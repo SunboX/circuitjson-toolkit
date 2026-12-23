@@ -238,13 +238,15 @@ function validateCurrentReport(current, baseline) {
     const identity = benchmarkIdentity(current)
     const expectedIdentity = {
         ...APPROVED_BASELINE_IDENTITY,
-        packageVersion: String(current.packageVersion || '')
+        packageVersion: String(current.packageVersion || ''),
+        environment: current.environment
     }
     const ids = cases.map((entry) => entry?.id)
     if (
         !identity.packageVersion ||
         identity.packageVersion === baseline.packageVersion ||
         !isDeepStrictEqual(identity, expectedIdentity) ||
+        !validEnvironment(current.environment) ||
         !validCandidateProvenance(
             current.candidateProvenance,
             current.packageVersion
@@ -262,6 +264,28 @@ function validateCurrentReport(current, baseline) {
             'Current benchmark report has invalid identity or measurements.'
         )
     }
+}
+
+/**
+ * Verifies a complete environment description. It may differ from the one of
+ * the baseline, whose recorded times do not apply then.
+ * @param {unknown} value Environment of a report.
+ * @returns {boolean} Whether every field is stated.
+ */
+function validEnvironment(value) {
+    return Boolean(
+        value &&
+        typeof value === 'object' &&
+        isDeepStrictEqual(
+            Object.keys(value).sort(),
+            Object.keys(APPROVED_BASELINE_IDENTITY.environment).sort()
+        ) &&
+        ['node', 'platform', 'architecture', 'cpu'].every(
+            (field) => typeof value[field] === 'string' && value[field]
+        ) &&
+        Number.isInteger(value.logicalCpuCount) &&
+        value.logicalCpuCount > 0
+    )
 }
 
 /**
@@ -421,7 +445,7 @@ export function benchmarkChecksum(report) {
  * Compares one current report with the immutable baseline release gates.
  * @param {Record<string, any>} current Current package benchmark report.
  * @param {Record<string, any>} baseline Immutable baseline report.
- * @returns {{ schema: string, packageVersion: string, baselinePackageVersion: string, baselineReportChecksum: string, passed: boolean, gates: object[], failures: string[] }} Comparison evidence.
+ * @returns {{ schema: string, packageVersion: string, baselinePackageVersion: string, baselineReportChecksum: string, recordedTimesApply: boolean, passed: boolean, gates: object[], failures: string[] }} Comparison evidence.
  */
 export function compareBenchmarkReports(current, baseline) {
     validateExistingBaseline(baseline)
@@ -439,6 +463,10 @@ export function compareBenchmarkReports(current, baseline) {
         )
     }
 
+    const recordedTimesApply = isDeepStrictEqual(
+        current.environment,
+        baseline.environment
+    )
     const gates = []
     for (const baselineCase of baselineCases) {
         const currentCase = currentCases.get(baselineCase.id)
@@ -453,24 +481,23 @@ export function compareBenchmarkReports(current, baseline) {
               ? 1.05
               : 1.1
         const limit = baselineCase.medianMilliseconds * factor
-        gates.push(
-            benchmarkGate({
-                baseline: baselineCase.medianMilliseconds,
-                current: currentCase.medianMilliseconds,
-                id: baselineCase.id,
-                kind: baselineCase.primary
-                    ? 'primary-time-improvement'
-                    : factor === 1.05
-                      ? 'large-case-time-regression'
-                      : 'small-case-time-regression',
-                limit,
-                requirement: baselineCase.primary
-                    ? 'at least 20% faster'
-                    : factor === 1.05
-                      ? 'at most 5% slower'
-                      : 'at most 10% slower'
-            })
-        )
+        const gate = benchmarkGate({
+            baseline: baselineCase.medianMilliseconds,
+            current: currentCase.medianMilliseconds,
+            id: baselineCase.id,
+            kind: baselineCase.primary
+                ? 'primary-time-improvement'
+                : factor === 1.05
+                  ? 'large-case-time-regression'
+                  : 'small-case-time-regression',
+            limit,
+            requirement: baselineCase.primary
+                ? 'at least 20% faster'
+                : factor === 1.05
+                  ? 'at most 5% slower'
+                  : 'at most 10% slower'
+        })
+        gates.push(recordedTimesApply ? gate : { ...gate, passed: false })
     }
 
     const baselineClone = baselineCases.find(
@@ -494,16 +521,19 @@ export function compareBenchmarkReports(current, baseline) {
     )
     const failures = gates
         .filter((gate) => !gate.passed)
-        .map(
-            (gate) =>
-                `${gate.id} ${gate.kind} requires ${gate.requirement}; ` +
-                `measured ${gate.current} with limit ${gate.limit}.`
+        .map((gate) =>
+            gate.current > gate.limit
+                ? `${gate.id} ${gate.kind} requires ${gate.requirement}; ` +
+                  `measured ${gate.current} with limit ${gate.limit}.`
+                : `${gate.id} ${gate.kind} needs paired runs, because its ` +
+                  'baseline was recorded in another environment.'
         )
     return {
         schema: 'circuitjson-toolkit.benchmark-comparison.v1',
         packageVersion: String(current.packageVersion || ''),
         baselinePackageVersion: String(baseline.packageVersion || ''),
         baselineReportChecksum: String(baseline.reportChecksum || ''),
+        recordedTimesApply,
         passed: failures.length === 0,
         gates,
         failures

@@ -11,17 +11,30 @@ export class HistoricalBenchmarkWorkloads {
     /**
      * Loads the frozen workloads on an extracted 1.0.17 source tree.
      * @param {string} packageRoot Extracted 1.0.17 package root.
+     * @param {string[]} [ids] Needed cases, all by default.
      * @returns {Promise<Map<string, () => number>>} Workloads by case id.
      */
-    static async load(packageRoot) {
+    static async load(packageRoot, ids) {
         const api = await import(
             pathToFileURL(resolve(packageRoot, 'src/index.mjs')).href
         )
         const catalog = BenchmarkCaseCatalog.load()
+        const cases = catalog.cases.filter(({ id }) => !ids || ids.includes(id))
         const fixture = HistoricalBenchmarkWorkloads.#fixture(
             api,
             catalog.fixture
         )
+        if (
+            cases.some(
+                ({ workload }) => workload.operation === 'parse-and-index'
+            )
+        ) {
+            fixture.largeText = JSON.stringify(
+                SyntheticCircuitJsonFactory.largeDocument(
+                    catalog.fixture.largeDocument.elementCount
+                )
+            )
+        }
         const operations = {
             'parse-and-index': HistoricalBenchmarkWorkloads.#parseAndIndex,
             'grid-hit-test': HistoricalBenchmarkWorkloads.#gridHitTest,
@@ -30,7 +43,7 @@ export class HistoricalBenchmarkWorkloads {
             'indexed-id-lookup': HistoricalBenchmarkWorkloads.#indexedIdLookup
         }
         return new Map(
-            catalog.cases.map(({ id, workload }) => {
+            cases.map(({ id, workload }) => {
                 const operation = operations[workload.operation]
                 if (!operation) {
                     throw new Error(
@@ -43,7 +56,7 @@ export class HistoricalBenchmarkWorkloads {
     }
 
     /**
-     * Creates the catalog fixture with the indexes of 1.0.17.
+     * Creates the small fixture documents with the indexes of 1.0.17.
      * @param {Record<string, any>} api Public 1.0.17 API.
      * @param {Record<string, any>} definition Fixture definition.
      * @returns {Record<string, any>} Fixture values.
@@ -56,11 +69,6 @@ export class HistoricalBenchmarkWorkloads {
         return {
             interactiveDocument: SyntheticCircuitJsonFactory.interactiveBoard(
                 definition.interactiveBoard
-            ),
-            largeText: JSON.stringify(
-                SyntheticCircuitJsonFactory.largeDocument(
-                    definition.largeDocument.elementCount
-                )
             ),
             netlistIndex,
             netlistPads: netlistIndex.elementsByType.get('pcb_smtpad') || []

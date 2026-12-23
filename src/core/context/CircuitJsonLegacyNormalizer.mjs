@@ -109,14 +109,11 @@ export class CircuitJsonLegacyNormalizer {
         const descriptors = CircuitJsonLegacyNormalizer.#array(model)
         if (!descriptors) return model
         const length = descriptors.length.value
-        const rows = options.owned === true ? model : new Array(length)
+        const rows = new Array(length)
         let changed = false
         for (let index = 0; index < length; index += 1) {
             const original = descriptors[String(index)].value
-            const normalized = CircuitJsonLegacyNormalizer.#element(
-                original,
-                options.owned === true
-            )
+            const normalized = CircuitJsonLegacyNormalizer.#element(original)
             rows[index] = normalized
             if (normalized !== original) changed = true
         }
@@ -135,32 +132,83 @@ export class CircuitJsonLegacyNormalizer {
         return changed || canonical !== rows ? canonical : model
     }
 
-    /** @param {unknown} element Element candidate. @param {boolean} owned Owned input. @returns {unknown} */
-    static #element(element, owned) {
-        const descriptors = CircuitJsonLegacyNormalizer.#record(element)
-        const type = descriptors?.type?.value
-        if (!descriptors || typeof type !== 'string') return element
-        const fields = Object.fromEntries(
-            Object.entries(descriptors).map(([key, descriptor]) => [
-                key,
-                descriptor.value
-            ])
-        )
+    /** @param {unknown} element Element candidate. @returns {unknown} */
+    static #element(element) {
+        const record = CircuitJsonLegacyNormalizer.#capture(element)
+        if (!record) return element
+        const { names, values, fields } = record
+        const type = values[names.indexOf('type')]
+        if (typeof type !== 'string') return element
         CircuitJsonLegacyNormalizer.#fields(fields, type)
-        const keys = Object.keys(fields)
-        const changed =
-            keys.length !== Object.keys(descriptors).length ||
-            keys.some(
-                (key) =>
-                    !descriptors[key] || fields[key] !== descriptors[key].value
-            )
-        if (!changed) return element
-        if (owned) {
-            for (const key of Object.keys(element)) delete element[key]
-            Object.assign(element, fields)
-            return element
+        return CircuitJsonLegacyNormalizer.#unchanged(names, values, fields)
+            ? element
+            : fields
+    }
+
+    /**
+     * Copies the own fields of a plain row without running accessors. Rows are
+     * many, so this creates no table of descriptors.
+     * @param {unknown} element Element candidate.
+     * @returns {{ names: string[], values: unknown[], fields: Record<string, any> } | null} Captured fields and their copy, or null for other values.
+     */
+    static #capture(element) {
+        if (!element || typeof element !== 'object' || Array.isArray(element)) {
+            return null
         }
-        return fields
+        try {
+            const prototype = Object.getPrototypeOf(element)
+            if (prototype !== Object.prototype && prototype !== null) {
+                return null
+            }
+            const names = []
+            const values = []
+            const fields = {}
+            for (const name of Object.getOwnPropertyNames(element)) {
+                const descriptor = Object.getOwnPropertyDescriptor(
+                    element,
+                    name
+                )
+                if (!descriptor) continue
+                if (!Object.hasOwn(descriptor, 'value')) return null
+                names.push(name)
+                values.push(descriptor.value)
+                if (name === '__proto__') {
+                    // An assignment would replace the prototype instead.
+                    Object.defineProperty(fields, name, {
+                        ...descriptor,
+                        configurable: true,
+                        enumerable: true,
+                        writable: true
+                    })
+                } else {
+                    fields[name] = descriptor.value
+                }
+            }
+            return { names, values, fields }
+        } catch {
+            return null
+        }
+    }
+
+    /**
+     * Tells whether normalized fields still equal the captured ones.
+     * @param {string[]} names Captured field names.
+     * @param {unknown[]} values Captured field values.
+     * @param {Record<string, any>} fields Normalized fields.
+     * @returns {boolean} True when nothing changed.
+     */
+    static #unchanged(names, values, fields) {
+        const keys = Object.keys(fields)
+        if (keys.length !== names.length) return false
+        for (let index = 0; index < keys.length; index += 1) {
+            // Untouched rows keep the order of their fields.
+            const at =
+                keys[index] === names[index]
+                    ? index
+                    : names.indexOf(keys[index])
+            if (at < 0 || fields[keys[index]] !== values[at]) return false
+        }
+        return true
     }
 
     /** @param {Record<string, any>} fields Element fields. @param {string} type Type. @returns {void} */

@@ -10,34 +10,32 @@ export class CircuitJsonPcbPrimitiveAttributeRenderer {
      * @returns {string}
      */
     static render(primitive) {
-        const dataAttributes = [
-            ['data-pcb-primitive-id', primitive.id],
-            ['data-layer', primitive.layer],
-            ['data-net', primitive.netName],
-            ['data-component-key', primitive.componentKey],
-            ['data-footprint-id', primitive.footprintId],
-            ['data-pcb-group-ids', (primitive.groupIds || []).join(' ')],
-            ['data-subcircuit-ids', (primitive.subcircuitIds || []).join(' ')],
-            ['data-source-net-id', primitive.sourceNetId],
-            ['data-net-color', primitive.netColor],
-            ['data-knockout', primitive.isKnockout ? 'true' : ''],
-            ['data-pcb-component-side', this.#componentSide(primitive)],
-            [
-                'data-solder-mask-covered',
-                primitive.coveredWithSolderMask === undefined ||
-                primitive.coveredWithSolderMask === null
-                    ? ''
-                    : String(Boolean(primitive.coveredWithSolderMask))
-            ],
-            ['data-primitive-kind', primitive.kind]
-        ]
-            .filter((entry) => String(entry[1] || '').trim())
-            .map(([name, value]) => name + '="' + this.#escapeHtml(value) + '"')
+        const attributes = []
+        const add = (name, value) => {
+            if (!value || !String(value).trim()) return
+            attributes.push(name + '="' + this.#escapeHtml(value) + '"')
+        }
+        const covered = primitive.coveredWithSolderMask
+        add('data-pcb-primitive-id', primitive.id)
+        add('data-layer', primitive.layer)
+        add('data-net', primitive.netName)
+        add('data-component-key', primitive.componentKey)
+        add('data-footprint-id', primitive.footprintId)
+        add('data-pcb-group-ids', (primitive.groupIds || []).join(' '))
+        add('data-subcircuit-ids', (primitive.subcircuitIds || []).join(' '))
+        add('data-source-net-id', primitive.sourceNetId)
+        add('data-net-color', primitive.netColor)
+        add('data-knockout', primitive.isKnockout ? 'true' : '')
+        add('data-pcb-component-side', this.#componentSide(primitive))
+        add(
+            'data-solder-mask-covered',
+            covered === undefined || covered === null
+                ? ''
+                : String(Boolean(covered))
+        )
+        add('data-primitive-kind', primitive.kind)
+        attributes.push(...this.#paintAttributes(primitive))
         const style = this.#styleAttribute(primitive)
-        const attributes = [
-            ...dataAttributes,
-            ...this.#paintAttributes(primitive)
-        ]
         if (style) attributes.push(style)
         return attributes.join(' ')
     }
@@ -105,10 +103,8 @@ export class CircuitJsonPcbPrimitiveAttributeRenderer {
      * @returns {string}
      */
     static #safeDashArray(value) {
-        const parts = String(value || '')
-            .trim()
-            .split(/\s+/u)
-            .filter(Boolean)
+        if (!value) return ''
+        const parts = String(value).trim().split(/\s+/u).filter(Boolean)
         if (!parts.length) return ''
         return parts.every((part) => Number.isFinite(Number(part)))
             ? parts.join(' ')

@@ -39,6 +39,7 @@ function failedComparison(additionalGates = []) {
     ]
     return {
         schema: 'test',
+        recordedTimesApply: true,
         passed: false,
         gates,
         failures: gates.filter((gate) => !gate.passed).map((gate) => gate.id)
@@ -50,18 +51,16 @@ function failedComparison(additionalGates = []) {
  * @param {string} id Case id.
  * @param {number} ratio Candidate time in parts of the reference time.
  * @param {number} [count] Number of processes.
- * @returns {Record<string, any>[][]} Case samples of every process.
+ * @returns {Record<string, any>[]} Samples of every process.
  */
 function pairedProcesses(id, ratio, count = 20) {
     return Array.from({ length: count }, (_, index) => {
         const interruption = index % 3 === 0 ? 40 : 0
-        return [
-            {
-                id,
-                referenceSamples: [8, 8, 8 + interruption],
-                candidateSamples: [8 * ratio + interruption, 8 * ratio, 90]
-            }
-        ]
+        return {
+            id,
+            referenceSamples: [8, 8, 8 + interruption],
+            candidateSamples: [8 * ratio + interruption, 8 * ratio, 90]
+        }
     })
 }
 
@@ -151,22 +150,34 @@ test('paired timings decide failed time limits only', () => {
 })
 
 test('incomplete paired evidence is rejected', () => {
+    const decide = (runs) => PairedTimingCheck.decide(failedComparison(), runs)
+
     assert.throws(
-        () =>
-            PairedTimingCheck.decide(
-                failedComparison(),
-                pairedProcesses('render', 0.9, 19)
-            ),
-        /require 20 processes/u
+        () => decide(pairedProcesses('render', 1.02, 19)),
+        /require 20 processes: render/u
     )
     assert.throws(
-        () =>
-            PairedTimingCheck.decide(
-                failedComparison(),
-                pairedProcesses('other', 0.9)
-            ),
-        /samples are missing: render/u
+        () => decide(pairedProcesses('render', 1.2, 19)),
+        /require 20 processes: render/u
     )
+    assert.throws(
+        () => decide(pairedProcesses('render', 0.8, 7)),
+        /require 8 processes: render/u
+    )
+    assert.throws(
+        () => decide(pairedProcesses('other', 0.9)),
+        /samples are invalid: render/u
+    )
+})
+
+test('a case far below its limit is decided by the first processes', () => {
+    const decided = PairedTimingCheck.decide(
+        failedComparison(),
+        pairedProcesses('render', 0.9, 8)
+    )
+
+    assert.equal(decided.passed, true)
+    assert.equal(decided.gates[0].paired.processCount, 8)
 })
 
 test('paired runs take turns and keep the frozen warmups and samples', () => {
@@ -231,6 +242,26 @@ test('paired runs warm all cases up and measure the requested ones only', () => 
         result.map(({ id }) => id),
         ['b']
     )
+})
+
+test('cases with own warmups run nothing of the other cases', () => {
+    const calls = []
+    const entry = (id) => ({
+        id,
+        warmups: 1,
+        sampleCount: 1,
+        expectedResult: 1,
+        run: () => calls.push(`new ${id}`) && 1
+    })
+    PairedBenchmark.run(
+        [entry('a'), entry('b')],
+        new Map(
+            ['a', 'b'].map((id) => [id, () => calls.push(`old ${id}`) && 1])
+        ),
+        { ids: ['b'], ownWarmups: true, referenceFirst: true }
+    )
+
+    assert.deepEqual(calls, ['old b', 'new b', 'old b', 'new b'])
 })
 
 test('paired runs reject a workload with another result', () => {

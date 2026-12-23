@@ -52,15 +52,23 @@ faster for both primary cases, at most 5% regression for other large cases, at
 most 10% for small cases, and at least 25% fewer clone bytes for the duplicate
 index graph.
 
-The recorded times hold for an idle machine only. When a time limit is exceeded,
-the comparison therefore times the failed cases again, with the packed candidate
-and the 1.0.17 sources of the verified release tag side by side. Twenty processes
-run the warmups of all cases, then both versions in turns with the frozen sample
+The recorded times hold for one idle machine with Node 20.17.0 only. When a time
+limit is exceeded, the comparison times the failed cases again, with the packed
+candidate and the 1.0.17 sources of the verified release tag side by side.
+Separate processes run both versions in turns with the frozen warmups and sample
 counts and a collected heap before every run. Other work on the machine slows
 both versions down. The lower quartile of the candidate times has to keep the
-same percentages against the lower quartile of the 1.0.17 times. Results, clone
-bytes, and identities are never measured twice. The report keeps the recorded
-gate values and adds the paired times.
+same percentages against the lower quartile of the 1.0.17 times. Twenty processes
+decide, or the first eight when a case stays 5% below its limit.
+
+With another Node version or on another machine the recorded times decide
+nothing, and paired runs decide every time limit. Each case has its own process
+there, because the hit test of 1.0.17 rebuilds the board for every point and
+would warm up the drawing of 1.0.17 only. After exceeded recorded times, the
+warmups of all cases run first, the way the baseline was recorded.
+
+Results, clone bytes, and identities are never measured twice. The report keeps
+the recorded gate values and adds the paired times.
 
 The two packed checks always create and install a fresh npm pack in isolated
 fixtures. If an explicit tarball is supplied, its digest must equal that fresh

@@ -6,54 +6,71 @@ import { BaselinePackage } from './BaselinePackage.mjs'
 
 const execFileAsync = promisify(execFile)
 const PROCESS_COUNT = 20
+const MEASURE_SCRIPT = fileURLToPath(
+    new URL('./measure-paired-benchmark.mjs', import.meta.url)
+)
+const FIRST_PROCESS_COUNT = 8
+const CLEAR_SHARE = 0.95
 
 /**
- * Decides exceeded time limits by timing the candidate and 1.0.17 in turns.
+ * Decides open time limits by timing the candidate and 1.0.17 in turns.
  *
- * The recorded baseline times hold for an idle machine only. A busy machine
- * exceeds them without any change of the code, but it slows both versions.
+ * The recorded baseline times hold for one idle machine with one Node version
+ * only. A busy machine exceeds them without any change of the code, but it
+ * slows both versions. Another environment has no recorded times at all.
  */
 export class PairedTimingCheck {
     /**
-     * Times both versions of the failed cases in independent processes.
+     * Times both versions of the open cases in independent processes. Cases
+     * far below their limit are finished after the first processes.
      * @param {Record<string, any>} comparison Failed benchmark comparison.
      * @param {{ packageRoot: string, provenance: Record<string, any> }} candidate Extracted package candidate.
      * @param {string} repositoryRoot Repository root.
-     * @returns {Promise<Record<string, any>[][]>} Case samples of every process.
+     * @returns {Promise<Record<string, any>[]>} Samples of every case and process.
      */
     static async measure(comparison, candidate, repositoryRoot) {
-        const ids = PairedTimingCheck.#failedTimings(comparison).map(
-            (gate) => gate.id
-        )
         const baseline = await BaselinePackage.create(repositoryRoot)
-        const script = fileURLToPath(
-            new URL('./measure-paired-benchmark.mjs', import.meta.url)
-        )
+        const environment = {
+            ...process.env,
+            CIRCUITJSON_BENCHMARK_PACKAGE_ROOT: candidate.packageRoot
+        }
+        const runs = []
         try {
-            const processes = []
+            let gates = PairedTimingCheck.#openTimings(comparison)
             for (let index = 0; index < PROCESS_COUNT; index += 1) {
-                const { stdout } = await execFileAsync(
-                    process.execPath,
-                    [
-                        '--expose-gc',
-                        script,
-                        baseline.packageRoot,
-                        index % 2 === 0 ? 'reference-first' : 'candidate-first',
-                        ...ids
-                    ],
-                    {
-                        cwd: repositoryRoot,
-                        env: {
-                            ...process.env,
-                            CIRCUITJSON_BENCHMARK_PACKAGE_ROOT:
-                                candidate.packageRoot
-                        },
-                        maxBuffer: 20 * 1024 * 1024
-                    }
-                )
-                processes.push(JSON.parse(stdout))
+                if (index === FIRST_PROCESS_COUNT) {
+                    gates = gates.filter(
+                        (gate) => !PairedTimingCheck.#verdict(gate, runs).clear
+                    )
+                }
+                const order =
+                    index % 2 === 0 ? 'reference-first' : 'candidate-first'
+                for (const ids of PairedTimingCheck.#groups(
+                    comparison,
+                    gates
+                )) {
+                    const { stdout } = await execFileAsync(
+                        process.execPath,
+                        [
+                            '--expose-gc',
+                            MEASURE_SCRIPT,
+                            baseline.packageRoot,
+                            order,
+                            comparison.recordedTimesApply
+                                ? 'all-warmups'
+                                : 'own-warmups',
+                            ...ids
+                        ],
+                        {
+                            cwd: repositoryRoot,
+                            env: environment,
+                            maxBuffer: 20 * 1024 * 1024
+                        }
+                    )
+                    runs.push(...JSON.parse(stdout))
+                }
             }
-            return processes
+            return runs
         } finally {
             await baseline.cleanup()
         }
@@ -68,39 +85,31 @@ export class PairedTimingCheck {
         const failed = comparison.gates.filter((gate) => !gate.passed)
         return (
             failed.length > 0 &&
-            failed.length ===
-                PairedTimingCheck.#failedTimings(comparison).length
+            failed.length === PairedTimingCheck.#openTimings(comparison).length
         )
     }
 
     /**
-     * Applies the unchanged percentages of failed time limits to paired runs.
+     * Applies the unchanged percentages of open time limits to paired runs.
      * @param {Record<string, any>} comparison Comparison with recorded times.
-     * @param {Record<string, any>[][]} processes Case samples of every process.
+     * @param {Record<string, any>[]} runs Samples of every case and process.
      * @returns {Record<string, any>} Decided comparison.
      */
-    static decide(comparison, processes) {
-        if (processes.length < PROCESS_COUNT) {
-            throw new Error(
-                `Paired benchmarks require ${PROCESS_COUNT} processes.`
-            )
-        }
-        const disputed = PairedTimingCheck.#failedTimings(comparison)
+    static decide(comparison, runs) {
+        const open = PairedTimingCheck.#openTimings(comparison)
         const gates = comparison.gates.map((gate) => {
-            if (!disputed.includes(gate)) return gate
-            const times = PairedTimingCheck.#times(processes, gate.id)
-            const ratio = Number((times.candidate / times.reference).toFixed(6))
-            const limit = Number((gate.limit / gate.baseline).toFixed(4))
-            return {
-                ...gate,
-                passed: ratio <= limit,
-                paired: {
-                    processCount: processes.length,
-                    ...times,
-                    ratio,
-                    limit
-                }
+            if (!open.includes(gate)) return gate
+            const { clear, passed, ...paired } = PairedTimingCheck.#verdict(
+                gate,
+                runs
+            )
+            const required = clear ? FIRST_PROCESS_COUNT : PROCESS_COUNT
+            if (paired.processCount < required) {
+                throw new Error(
+                    `Paired benchmarks require ${required} processes: ${gate.id}.`
+                )
             }
+            return { ...gate, passed, paired }
         })
         const failures = gates
             .filter((gate) => !gate.passed)
@@ -121,11 +130,11 @@ export class PairedTimingCheck {
     }
 
     /**
-     * Selects the exceeded time limits of a comparison.
+     * Selects the time limits that the recorded times did not confirm.
      * @param {Record<string, any>} comparison Benchmark comparison.
-     * @returns {Record<string, any>[]} Failed timing gates.
+     * @returns {Record<string, any>[]} Open timing gates.
      */
-    static #failedTimings(comparison) {
+    static #openTimings(comparison) {
         return comparison.gates.filter(
             (gate) =>
                 !gate.passed &&
@@ -134,32 +143,48 @@ export class PairedTimingCheck {
     }
 
     /**
-     * Returns the typical undisturbed time of both versions of one case.
-     * @param {Record<string, any>[][]} processes Case samples of every process.
-     * @param {string} id Case id.
-     * @returns {{ reference: number, candidate: number }} Times in milliseconds.
+     * Groups open cases by process. Without recorded times every case runs in
+     * its own process.
+     * @param {Record<string, any>} comparison Benchmark comparison.
+     * @param {Record<string, any>[]} gates Open timing gates.
+     * @returns {string[][]} Case ids of every process.
      */
-    static #times(processes, id) {
-        const entries = processes.map((cases) =>
-            cases.find((entry) => entry.id === id)
+    static #groups(comparison, gates) {
+        const ids = gates.map((gate) => gate.id)
+        if (!comparison.recordedTimesApply) return ids.map((id) => [id])
+        return ids.length > 0 ? [ids] : []
+    }
+
+    /**
+     * Compares the typical undisturbed times of both versions of one case.
+     * @param {Record<string, any>} gate Timing gate.
+     * @param {Record<string, any>[]} runs Samples of every case and process.
+     * @returns {{ processCount: number, reference: number, candidate: number, ratio: number, limit: number, passed: boolean, clear: boolean }} Measured verdict.
+     */
+    static #verdict(gate, runs) {
+        const entries = runs.filter((entry) => entry.id === gate.id)
+        const [reference, candidate] = ['reference', 'candidate'].map(
+            (side) => {
+                const samples = entries.map((entry) => entry[`${side}Samples`])
+                return samples.every((values) => values?.length > 0)
+                    ? PairedTimingCheck.#lowerQuartile(samples.flat())
+                    : Number.NaN
+            }
         )
-        const times = Object.fromEntries(
-            ['reference', 'candidate'].map((side) => {
-                const samples = entries.map(
-                    (entry) => entry?.[`${side}Samples`]
-                )
-                if (!samples.every((values) => values?.length > 0)) {
-                    throw new Error(
-                        `Paired benchmark samples are missing: ${id}.`
-                    )
-                }
-                return [side, PairedTimingCheck.#lowerQuartile(samples.flat())]
-            })
-        )
-        if (!(times.reference > 0) || !(times.candidate > 0)) {
-            throw new Error(`Paired benchmark samples are invalid: ${id}.`)
+        if (!(reference > 0) || !(candidate > 0)) {
+            throw new Error(`Paired benchmark samples are invalid: ${gate.id}.`)
         }
-        return times
+        const ratio = Number((candidate / reference).toFixed(6))
+        const limit = Number((gate.limit / gate.baseline).toFixed(4))
+        return {
+            processCount: entries.length,
+            reference,
+            candidate,
+            ratio,
+            limit,
+            passed: ratio <= limit,
+            clear: ratio <= limit * CLEAR_SHARE
+        }
     }
 
     /**

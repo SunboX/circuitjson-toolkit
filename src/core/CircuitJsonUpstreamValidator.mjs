@@ -3,7 +3,7 @@ import { CircuitJsonToolkitElementSchema } from './CircuitJsonToolkitElementSche
 
 const DATETIME_PATTERNS = new Map()
 const TEXT_PATTERNS = new Map()
-const OBJECT_KEYS = new WeakMap()
+const OBJECT_FIELDS = new WeakMap()
 const NUMBER_CHECKS = new Set(['min', 'max', 'int', 'finite', 'mul'])
 const DATE_PATTERN =
     '((\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-((0[13578]|1[02])-(0[1-9]|[12]\\d|3[01])|(0[469]|11)-(0[1-9]|[12]\\d|30)|(02)-(0[1-9]|1\\d|2[0-8])))'
@@ -318,29 +318,50 @@ export class CircuitJsonUpstreamValidator {
         return true
     }
 
+    /**
+     * Returns the fields of one object schema, fixed values apart.
+     * @param {Record<string, any>} properties Field schemas by name.
+     * @returns {{ literals: { key: string, literal: unknown }[], others: { key: string, schema: any, optional: boolean }[] }} Prepared fields.
+     */
+    static #objectFields(properties) {
+        let fields = OBJECT_FIELDS.get(properties)
+        if (!fields) {
+            fields = { literals: [], others: [] }
+            for (const [key, schema] of Object.entries(properties)) {
+                const tag = Array.isArray(schema) ? schema[0] : ''
+                if (tag === 'l') {
+                    fields.literals.push({ key, literal: schema[1] })
+                } else {
+                    fields.others.push({ key, schema, optional: tag === '?' })
+                }
+            }
+            OBJECT_FIELDS.set(properties, fields)
+        }
+        return fields
+    }
+
     /** @param {any[]} node Object node. @param {unknown} value Candidate. @returns {boolean} */
     static #object(node, value) {
         const properties = node[1]
         if (!value || typeof value !== 'object' || Array.isArray(value)) {
             return false
         }
-        let keys = OBJECT_KEYS.get(properties)
-        if (!keys) {
-            keys = Object.keys(properties)
-            OBJECT_KEYS.set(properties, keys)
-        }
-        for (const key of keys) {
-            const fieldSchema = properties[key]
-            const present = Object.hasOwn(value, key)
-            if (
-                !present &&
-                Array.isArray(fieldSchema) &&
-                fieldSchema[0] === '?'
-            ) {
-                continue
+        const { literals, others } =
+            CircuitJsonUpstreamValidator.#objectFields(properties)
+        // Fixed values such as the type and the shape reject the wrong variant
+        // of a union before any other field is read.
+        for (let index = 0; index < literals.length; index += 1) {
+            const { key, literal } = literals[index]
+            if (value[key] !== literal || !Object.hasOwn(value, key)) {
+                return false
             }
+        }
+        for (let index = 0; index < others.length; index += 1) {
+            const { key, schema, optional } = others[index]
+            const present = Object.hasOwn(value, key)
+            if (!present && optional) continue
             const field = present ? value[key] : undefined
-            if (!CircuitJsonUpstreamValidator.#matches(fieldSchema, field)) {
+            if (!CircuitJsonUpstreamValidator.#matches(schema, field)) {
                 return false
             }
         }

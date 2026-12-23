@@ -893,7 +893,13 @@ export class CircuitJsonPcbSvgRenderer {
     static #formatNumber(value) {
         const number = Number(value)
         if (!Number.isFinite(number)) return '0'
-
+        // Most coordinates have six decimals at most and need no rounding.
+        if (
+            Math.abs(number) < 1e9 &&
+            Math.round(number * 1e6) / 1e6 === number
+        ) {
+            return number.toString()
+        }
         return Number(number.toFixed(6)).toString()
     }
 

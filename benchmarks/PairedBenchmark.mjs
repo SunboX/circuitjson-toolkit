@@ -7,22 +7,26 @@ import { performance } from 'node:perf_hooks'
 export class PairedBenchmark {
     /**
      * Measures the requested cases with their frozen sample count. The warmups
-     * of all cases run before, because cases share code of the toolkit.
+     * of all cases run before, the way the recorded times were taken. With
+     * `ownWarmups` only the requested cases run at all, so none of them warms
+     * up code for one version of another case.
      * @param {Record<string, any>[]} cases Executable candidate cases.
      * @param {Map<string, () => number>} references Reference workloads by id.
-     * @param {{ ids?: string[], referenceFirst?: boolean }} [options] Measured cases and leading side.
+     * @param {{ ids?: string[], ownWarmups?: boolean, referenceFirst?: boolean }} [options] Measured cases, their warmups, and the leading side.
      * @returns {{ id: string, referenceSamples: number[], candidateSamples: number[] }[]} Samples of both sides.
      */
     static run(cases, references, options = {}) {
-        const pairs = cases.map((entry) =>
-            PairedBenchmark.#pair(entry, references, options.referenceFirst)
-        )
+        const ids = options.ids || cases.map((entry) => entry.id)
+        const pairs = cases
+            .filter((entry) => !options.ownWarmups || ids.includes(entry.id))
+            .map((entry) =>
+                PairedBenchmark.#pair(entry, references, options.referenceFirst)
+            )
         for (const { entry, sides } of pairs) {
             for (let index = 0; index < entry.warmups; index += 1) {
                 for (const side of sides) PairedBenchmark.#time(entry, side)
             }
         }
-        const ids = options.ids || cases.map((entry) => entry.id)
         return pairs
             .filter(({ entry }) => ids.includes(entry.id))
             .map(({ entry, sides, reference, candidate }) => {
