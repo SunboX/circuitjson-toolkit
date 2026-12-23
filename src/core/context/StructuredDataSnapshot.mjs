@@ -114,6 +114,16 @@ export class StructuredDataSnapshot {
     }
 
     /**
+     * Seals the graph of a received message in place.
+     * @param {unknown} value Graph root that its sender has validated.
+     * @param {() => Promise<void> | void} yieldControl Host scheduler.
+     * @returns {Promise<boolean>} Whether the graph is sealed. Otherwise it needs a complete adoption.
+     */
+    static async sealReceivedAsync(value, yieldControl) {
+        return StructuredCloneAdoption.sealReceivedAsync(value, yieldControl)
+    }
+
+    /**
      * Accounts an already normalized metadata snapshot without cloning it.
      * @param {unknown} value Owned metadata snapshot.
      * @param {{ seen: Map<object, unknown>, accounted: Set<object>, bytes: number, items: number, label: string, maxBytes: number, maxItems: number }} state Shared capture state.

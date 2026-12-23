@@ -93,23 +93,27 @@ export class CircuitJsonDocumentContext {
     /**
      * Destructively adopts an exclusively transferred structured-clone graph
      * while allowing hosts to service input and paint between bounded slices.
+     * With `received`, the host also vouches that the graph is the data of a
+     * message, that its sender created the document as a validated document
+     * result, and that nothing changes it before the adoption is complete.
+     * Its retained source data is then sealed without a second inspection.
      * @param {unknown} input Structured-cloned document result or existing context.
-     * @param {{ indexes?: unknown, ownership: 'exclusive', yield?: () => Promise<void> | void }} [options] Requested indexes, required exclusive ownership authority, and host scheduler.
+     * @param {{ indexes?: unknown, ownership: 'exclusive' | 'received', yield?: () => Promise<void> | void }} [options] Requested indexes, required ownership authority, and host scheduler.
      * @returns {Promise<CircuitJsonDocumentContext>} Prepared request-scoped context.
      */
     static async prepareStructuredCloneAsync(input, options = {}) {
         if (CircuitJsonDocumentContext.#isContext(input)) {
             return CircuitJsonDocumentContext.#prepare(input, options, true)
         }
-        if (options?.ownership !== 'exclusive') {
+        const received = options?.ownership === 'received'
+        if (!received && options?.ownership !== 'exclusive') {
             throw new TypeError(
                 'Cooperative structured-clone preparation requires exclusive ownership.'
             )
         }
         const context = await CircuitJsonDocumentContext.#fromInputAsync(
             input,
-            true,
-            options?.yield
+            { received, standardBuiltins: true, yield: options?.yield }
         )
         context.#indexes.ensure(options?.indexes || [])
         return context
@@ -260,20 +264,19 @@ export class CircuitJsonDocumentContext {
      * Creates one context while yielding between model validation and envelope
      * sealing for a proven structured-clone graph.
      * @param {unknown} input Document result or CircuitJSON model.
-     * @param {boolean} standardBuiltins Whether metadata built-ins have standard local prototypes.
-     * @param {(() => Promise<void> | void) | undefined} yieldControl Host scheduler.
+     * @param {{ received: boolean, standardBuiltins: boolean, yield?: () => Promise<void> | void }} options Proven provenance and host scheduler.
      * @returns {Promise<CircuitJsonDocumentContext>} New context.
      */
-    static async #fromInputAsync(input, standardBuiltins, yieldControl) {
+    static async #fromInputAsync(input, options) {
         const document = CircuitJsonDocumentContext.#normalizeDocument(input)
         const validationPasses = CircuitJsonValidationProof.has(document)
             ? 0
             : 1
         const readonlyDocument =
-            await CircuitJsonValidationProof.validateAndAttachAsync(document, {
-                standardBuiltins,
-                yield: yieldControl
-            })
+            await CircuitJsonValidationProof.validateAndAttachAsync(
+                document,
+                options
+            )
         const model = CircuitJsonDocumentContext.#ownData(
             readonlyDocument,
             'model'

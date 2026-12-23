@@ -1,4 +1,5 @@
 import { CircuitJsonPcbPrimitiveBuilder } from '../CircuitJsonPcbPrimitiveBuilder.mjs'
+import { CircuitJsonPcbPrimitiveIndex } from '../CircuitJsonPcbPrimitiveIndex.mjs'
 import { ToolkitError } from '../contracts/ToolkitError.mjs'
 import { PcbSpatialIndex } from './PcbSpatialIndex.mjs'
 
@@ -35,7 +36,10 @@ export class PcbPrimitivePreparation {
             () => {
                 const model = CircuitJsonPcbPrimitiveBuilder.buildInteraction(
                     context.model,
-                    { format: context.source?.format }
+                    {
+                        format: context.source?.format,
+                        index: CircuitJsonPcbPrimitiveIndex.ofContext(context)
+                    }
                 )
                 PcbPrimitivePreparation.#freeze(model)
                 INTERACTION_OWNERS.set(model, {
@@ -65,7 +69,12 @@ export class PcbPrimitivePreparation {
             () => {
                 const model = CircuitJsonPcbPrimitiveBuilder.buildComplete(
                     context.model,
-                    PcbPrimitivePreparation.prepareInteraction(context)
+                    PcbPrimitivePreparation.prepareInteraction(context),
+                    {
+                        index: CircuitJsonPcbPrimitiveIndex.ofContext(context, {
+                            connectivity: true
+                        })
+                    }
                 )
                 PcbPrimitivePreparation.#freeze(model)
                 COMPLETE_OWNERS.set(model, {
@@ -145,41 +154,28 @@ export class PcbPrimitivePreparation {
     }
 
     /**
-     * Deep-freezes a cyclic plain primitive graph before caching it.
-     * @param {unknown} value Root cache value.
-     * @returns {unknown} Frozen root value.
+     * Deep-freezes a cyclic plain primitive graph before caching it. The
+     * builder makes it from checked rows, so that it holds data fields only.
+     * @param {object} root Root cache value.
+     * @returns {object} Frozen root value.
      */
-    static #freeze(value) {
-        if (!value || typeof value !== 'object') return value
-        const pending = [{ value, expanded: false }]
-        const visited = new WeakSet()
+    static #freeze(root) {
+        const pending = [root]
         while (pending.length) {
             const current = pending.pop()
-            if (current.expanded) {
-                Object.freeze(current.value)
-                continue
-            }
-            if (visited.has(current.value) || Object.isFrozen(current.value)) {
-                continue
-            }
-            visited.add(current.value)
-            pending.push({ value: current.value, expanded: true })
-            for (const descriptor of Object.values(
-                Object.getOwnPropertyDescriptors(current.value)
-            )) {
-                if (
-                    Object.hasOwn(descriptor, 'value') &&
-                    descriptor.value &&
-                    typeof descriptor.value === 'object'
-                ) {
-                    pending.push({
-                        value: descriptor.value,
-                        expanded: false
-                    })
+            if (Object.isFrozen(current)) continue
+            // Before its fields, which may lead back to it.
+            Object.freeze(current)
+            const fields = Array.isArray(current)
+                ? current
+                : Object.values(current)
+            for (const field of fields) {
+                if (field !== null && typeof field === 'object') {
+                    pending.push(field)
                 }
             }
         }
-        return value
+        return root
     }
 
     /**

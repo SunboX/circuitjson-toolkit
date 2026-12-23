@@ -81,7 +81,7 @@ export class CircuitJsonReadOnlyDocument {
      * Cooperatively seals an envelope whose exact model is already validated.
      * @param {Record<string, any>} document Canonical document envelope.
      * @param {object[]} model Exact deeply frozen model owned by the proof.
-     * @param {{ standardBuiltins?: boolean, yield: () => Promise<void> | void }} options Proven provenance and host scheduler.
+     * @param {{ standardBuiltins?: boolean, received?: boolean, yield: () => Promise<void> | void }} options Proven provenance and host scheduler.
      * @returns {Promise<Record<string, any>>} The same read-only envelope.
      */
     static async freezeValidatedAsync(document, model, options) {
@@ -119,8 +119,7 @@ export class CircuitJsonReadOnlyDocument {
         return CircuitJsonReadOnlyDocument.#freezeDocumentAsync(
             document,
             frozenRoots,
-            options?.standardBuiltins === true,
-            options.yield
+            options
         )
     }
 
@@ -158,24 +157,17 @@ export class CircuitJsonReadOnlyDocument {
      * bounded work slices.
      * @param {Record<string, any>} document Canonical document envelope.
      * @param {Set<object>} frozenRoots Deeply frozen roots.
-     * @param {boolean} standardBuiltins Whether built-ins have local prototypes.
-     * @param {() => Promise<void> | void} yieldControl Host scheduler.
+     * @param {{ standardBuiltins?: boolean, received?: boolean, yield: () => Promise<void> | void }} options Proven provenance and host scheduler.
      * @returns {Promise<Record<string, any>>} The same read-only envelope.
      */
-    static async #freezeDocumentAsync(
-        document,
-        frozenRoots,
-        standardBuiltins,
-        yieldControl
-    ) {
+    static async #freezeDocumentAsync(document, frozenRoots, options) {
         const assets = CircuitJsonReadOnlyDocument.#documentAssets(document)
         const metadataState = StructuredDataSnapshot.createState()
         CircuitJsonReadOnlyDocument.#captureAssetData(assets, metadataState)
         const extensions =
             await CircuitJsonReadOnlyDocument.#captureDocumentExtensionsAsync(
                 document,
-                standardBuiltins,
-                yieldControl
+                options
             )
         if (extensions && typeof extensions === 'object') {
             frozenRoots.add(extensions)
@@ -407,19 +399,15 @@ export class CircuitJsonReadOnlyDocument {
      * Cooperatively captures a worker extension root and rejects document-level
      * replacement races across scheduling boundaries.
      * @param {Record<string, any>} document Canonical document envelope.
-     * @param {boolean} standardBuiltins Whether built-ins have local prototypes.
-     * @param {() => Promise<void> | void} yieldControl Host scheduler.
+     * @param {{ standardBuiltins?: boolean, received?: boolean, yield: () => Promise<void> | void }} options Proven provenance and host scheduler.
      * @returns {Promise<unknown>} Owned extension root or undefined.
      */
-    static async #captureDocumentExtensionsAsync(
-        document,
-        standardBuiltins,
-        yieldControl
-    ) {
+    static async #captureDocumentExtensionsAsync(document, options) {
         return CircuitJsonExtensionBoundary.captureDocumentAsync(
             document,
-            standardBuiltins,
-            yieldControl
+            options.standardBuiltins === true,
+            options.yield,
+            options.received === true
         )
     }
 

@@ -27,9 +27,15 @@ export class DocumentResult {
      * @param {Record<string, any>} fields Document fields.
      * @param {boolean} readonlyExtensions Whether to capture immutable extensions now.
      * @param {boolean} standardBuiltins Whether extension data is a toolkit-owned ordinary graph.
+     * @param {boolean} [isTransferred] Whether another context seals the extension data.
      * @returns {Record<string, any>} Canonical document result.
      */
-    static #create(fields, readonlyExtensions, standardBuiltins) {
+    static #create(
+        fields,
+        readonlyExtensions,
+        standardBuiltins,
+        isTransferred = false
+    ) {
         const source = DocumentResult.#source(fields)
         const audit = CircuitJsonSerializedInputAudit.inspect(
             fields.model,
@@ -49,7 +55,11 @@ export class DocumentResult {
             extensions: DocumentResult.extensionForSource(
                 source.format,
                 fields.extensions,
-                { readonly: readonlyExtensions, standardBuiltins }
+                {
+                    isTransferred,
+                    readonly: readonlyExtensions,
+                    standardBuiltins
+                }
             ),
             assets: Array.isArray(fields.assets)
                 ? fields.assets.map((asset) =>
@@ -83,9 +93,11 @@ export class DocumentResult {
 
     /**
      * Creates a validated envelope by consuming toolkit-owned ordinary
-     * extension data without an intermediate defensive graph copy.
+     * extension data without an intermediate defensive graph copy. A
+     * transferred document is sent to another context at once, which seals
+     * its extension data on arrival, so it stays open here.
      * @param {Record<string, any>} [fields] Toolkit-owned document fields.
-     * @param {{ sourceReference?: object }} [runtime] Runtime-only fields.
+     * @param {{ sourceReference?: object, isTransferred?: boolean }} [runtime] Runtime-only fields.
      * @returns {Record<string, any>} Proven canonical document result.
      */
     static createValidatedOwned(fields = {}, runtime = {}) {
@@ -95,12 +107,17 @@ export class DocumentResult {
     /**
      * Creates one validated envelope with explicit extension provenance.
      * @param {Record<string, any>} fields Document fields.
-     * @param {{ sourceReference?: object }} runtime Runtime-only fields.
+     * @param {{ sourceReference?: object, isTransferred?: boolean }} runtime Runtime-only fields.
      * @param {boolean} standardBuiltins Whether extension data is toolkit-owned.
      * @returns {Record<string, any>} Proven canonical document result.
      */
     static #createValidated(fields, runtime, standardBuiltins) {
-        const document = DocumentResult.#create(fields, true, standardBuiltins)
+        const document = DocumentResult.#create(
+            fields,
+            true,
+            standardBuiltins,
+            standardBuiltins && runtime?.isTransferred === true
+        )
         if (Object.hasOwn(runtime || {}, 'sourceReference')) {
             Object.defineProperty(document, 'sourceReference', {
                 configurable: false,
@@ -140,7 +157,7 @@ export class DocumentResult {
      * Selects and normalizes the extension namespace owned by a source.
      * @param {string} format Source format.
      * @param {unknown} extensions Extension candidates.
-     * @param {{ readonly?: boolean, standardBuiltins?: boolean }} [options] Extension ownership options.
+     * @param {{ readonly?: boolean, standardBuiltins?: boolean, isTransferred?: boolean }} [options] Extension ownership options.
      * @returns {Record<string, any>} Normalized extension map.
      */
     static extensionForSource(format, extensions, options = {}) {
@@ -156,6 +173,14 @@ export class DocumentResult {
                 Object.isFrozen(extensions)
             ) {
                 return extensions
+            }
+            if (
+                options.standardBuiltins === true &&
+                options.isTransferred === true
+            ) {
+                return CircuitJsonExtensionBoundary.ownForTransfer(
+                    DocumentResult.#normalizedExtension(format, candidate)
+                )
             }
             if (options.standardBuiltins === true) {
                 return CircuitJsonReadOnlyDocument.copyReadonlyExtensionValue(

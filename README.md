@@ -141,6 +141,9 @@ Version 1.4.26 takes boards with very large copper areas. See the
 Version 1.4.28 draws boards from raw rows faster. See the
 [1.4.28 release notes](docs/release-notes-v1.4.28.md).
 
+Version 1.4.29 prepares boards for drawings and clicks in about a quarter of the time. See the
+[1.4.29 release notes](docs/release-notes-v1.4.29.md).
+
 Version 1.4.17 opens files of every `circuit-json` version from `0.0.446` to `0.0.575`,
 such as boards with texts that belong to no part. See the
 [1.4.17 release notes](docs/release-notes-v1.4.17.md).

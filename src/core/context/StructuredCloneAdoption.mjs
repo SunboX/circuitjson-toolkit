@@ -1,5 +1,6 @@
 import { StructuredCloneCooperativePass } from './StructuredCloneCooperativePass.mjs'
 import { StructuredCloneDirectPass } from './StructuredCloneDirectPass.mjs'
+import { StructuredCloneReceivedPass } from './StructuredCloneReceivedPass.mjs'
 
 /**
  * Adopts structured-clone graphs at once or in bounded async slices.
@@ -47,9 +48,36 @@ export class StructuredCloneAdoption {
             )
         }
         const candidate = StructuredCloneAdoption.#candidateState(state)
-        const work = new StructuredCloneCooperativePass(candidate, capture).run(
-            value
+        const adopted = await StructuredCloneAdoption.#complete(
+            new StructuredCloneCooperativePass(candidate, capture).run(value),
+            yieldControl
         )
+        StructuredCloneAdoption.#commitState(state, candidate)
+        return adopted
+    }
+
+    /**
+     * Seals the graph of a received message in place while yielding between
+     * bounded work slices.
+     * @param {unknown} value Graph root that its sender has validated.
+     * @param {() => Promise<void> | void} yieldControl Host scheduler.
+     * @returns {Promise<boolean>} Whether the graph is sealed. Otherwise it needs a complete adoption.
+     */
+    static async sealReceivedAsync(value, yieldControl) {
+        return StructuredCloneAdoption.#complete(
+            new StructuredCloneReceivedPass().run(value),
+            yieldControl
+        )
+    }
+
+    /**
+     * Runs one pass to its end and yields after each of its slices.
+     * @template T
+     * @param {Generator<void, T, void>} work Pass in bounded slices.
+     * @param {() => Promise<void> | void} yieldControl Host scheduler.
+     * @returns {Promise<T>} Result of the pass.
+     */
+    static async #complete(work, yieldControl) {
         let paused = false
         let step = work.next()
         while (!step.done) {
@@ -58,7 +86,6 @@ export class StructuredCloneAdoption {
             step = work.next()
         }
         if (paused) await yieldControl()
-        StructuredCloneAdoption.#commitState(state, candidate)
         return step.value
     }
 

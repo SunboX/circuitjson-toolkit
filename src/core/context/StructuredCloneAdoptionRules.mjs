@@ -28,9 +28,18 @@ export class StructuredCloneAdoptionRules {
      * @returns {void}
      */
     static requireDepth(depth) {
-        if (depth > MAX_DEPTH) {
+        if (!StructuredCloneAdoptionRules.allowsDepth(depth)) {
             throw new TypeError('Canonical asset source is nested too deeply.')
         }
+    }
+
+    /**
+     * Returns whether containers may be nested as deep as this.
+     * @param {number} depth Container depth below the graph root.
+     * @returns {boolean} Whether the nesting is supported.
+     */
+    static allowsDepth(depth) {
+        return depth <= MAX_DEPTH
     }
 
     /**

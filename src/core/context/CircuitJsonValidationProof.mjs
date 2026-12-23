@@ -69,7 +69,7 @@ export class CircuitJsonValidationProof {
      * Validates a clone-owned model, yields to the host, and then seals its
      * extension envelope without weakening the matching runtime proof.
      * @param {Record<string, any>} document Canonical document envelope.
-     * @param {{ standardBuiltins?: boolean, yield?: () => Promise<void> | void }} [options] Proven metadata provenance and host scheduler.
+     * @param {{ standardBuiltins?: boolean, received?: boolean, yield?: () => Promise<void> | void }} [options] Proven metadata provenance and host scheduler.
      * @returns {Promise<Record<string, any>>} The same read-only document envelope.
      */
     static async validateAndAttachAsync(document, options = {}) {
@@ -145,7 +145,7 @@ export class CircuitJsonValidationProof {
      * document envelope.
      * @param {Record<string, any>} document Canonical document envelope.
      * @param {object[]} model Stable validated model.
-     * @param {{ standardBuiltins?: boolean, yield: () => Promise<void> }} options Proven provenance and normalized scheduler.
+     * @param {{ standardBuiltins?: boolean, received?: boolean, yield: () => Promise<void> }} options Proven provenance and normalized scheduler.
      * @returns {Promise<Record<string, any>>} Read-only document envelope.
      */
     static async #attachAndSealAsync(document, model, options) {

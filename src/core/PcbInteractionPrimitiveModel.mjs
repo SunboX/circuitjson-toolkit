@@ -16,13 +16,43 @@ export class PcbInteractionPrimitiveModel {
      */
     static build(documentModel) {
         const context = PcbInteractionPrimitiveModel.#context(documentModel)
-        if (context) return PcbPrimitivePreparation.prepareComplete(context)
+        return context
+            ? PcbPrimitivePreparation.prepareComplete(context)
+            : PcbInteractionPrimitiveModel.#buildFrom(
+                  documentModel,
+                  CircuitJsonPcbPrimitiveBuilder.build
+              )
+    }
 
+    /**
+     * Builds the primitives, components, nets, and anchors of a board without
+     * the reports that `build()` adds. Virtual layers, diagnostics, airwires,
+     * and trace lengths stay empty, which saves their preparation.
+     * @param {object | object[]} documentModel Parsed document model.
+     * @returns {{ bounds: object, layers: object[], virtualLayers: object[], components: object[], nets: object[], primitives: object[], anchors: object[], diagnostics: object[], airwires: object[], traceLengths: object[], groups: object[], anchorOffsets: object[] }}
+     */
+    static buildGeometry(documentModel) {
+        const context = PcbInteractionPrimitiveModel.#context(documentModel)
+        return context
+            ? PcbPrimitivePreparation.prepareInteraction(context)
+            : PcbInteractionPrimitiveModel.#buildFrom(
+                  documentModel,
+                  CircuitJsonPcbPrimitiveBuilder.buildInteraction
+              )
+    }
+
+    /**
+     * Builds a primitive model from rows that no context has prepared.
+     * @param {object | object[]} documentModel Parsed document model.
+     * @param {(elements: object[], options: { format?: unknown }) => Record<string, any>} build Model builder.
+     * @returns {Record<string, any>} Primitive model, empty for unusable rows.
+     */
+    static #buildFrom(documentModel, build) {
         const elements = CircuitJsonDocument.normalizeModel(
             CircuitJsonPcbPrimitiveBuilder.elements(documentModel)
         )
         try {
-            return CircuitJsonPcbPrimitiveBuilder.build(elements, {
+            return build(elements, {
                 format: CircuitJsonRowAxis.ownData(
                     CircuitJsonRowAxis.ownData(documentModel, 'source'),
                     'format'

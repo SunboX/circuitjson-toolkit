@@ -75,7 +75,7 @@ export class CircuitJsonPcbPrimitiveBuilder {
         const index =
             options.index ||
             CircuitJsonPcbPrimitiveIndex.build(
-                CircuitJsonPcbPrimitiveBuilder.elements(documentModel)
+                CircuitJsonPcbPrimitiveIndex.rows(documentModel)
             )
         const boards = CircuitJsonPcbPrimitiveBuilder.#all(index, 'pcb_board')
         const components =
@@ -147,14 +147,14 @@ export class CircuitJsonPcbPrimitiveBuilder {
      * without rebuilding its renderer-neutral geometry.
      * @param {object | object[]} documentModel Parsed document model.
      * @param {Record<string, any>} interactionModel Prepared interaction model.
-     * @param {{ index?: object }} [options] Element index, if prepared.
+     * @param {{ index?: object }} [options] Element index with the connections of the source traces and the diagnostics, if prepared.
      * @returns {{ bounds: object, layers: object[], virtualLayers: object[], components: object[], nets: object[], primitives: object[], anchors: object[], diagnostics: object[], airwires: object[], traceLengths: object[], groups: object[], anchorOffsets: object[] }} Complete primitive model.
      */
     static buildComplete(documentModel, interactionModel, options = {}) {
         const index =
             options.index ||
             CircuitJsonPcbPrimitiveIndex.build(
-                CircuitJsonPcbPrimitiveBuilder.elements(documentModel)
+                CircuitJsonPcbPrimitiveIndex.rows(documentModel)
             )
         const components =
             CircuitJsonPcbPrimitiveBuilder.#componentLookups(index)
@@ -195,72 +195,7 @@ export class CircuitJsonPcbPrimitiveBuilder {
      * @returns {object[]}
      */
     static elements(documentModel) {
-        if (Array.isArray(documentModel)) {
-            return CircuitJsonPcbPrimitiveBuilder.#elementSlots(documentModel)
-        }
-        if (!documentModel || typeof documentModel !== 'object') return []
-        let descriptors
-        try {
-            descriptors = Object.getOwnPropertyDescriptors(documentModel)
-        } catch {
-            return []
-        }
-        for (const field of ['elements', 'circuitJson']) {
-            const descriptor = descriptors[field]
-            if (
-                descriptor &&
-                Object.hasOwn(descriptor, 'value') &&
-                Array.isArray(descriptor.value)
-            ) {
-                return CircuitJsonPcbPrimitiveBuilder.#elementSlots(
-                    descriptor.value
-                )
-            }
-        }
-        return []
-    }
-
-    /**
-     * Returns an exact dense element array, dropping only legacy root metadata.
-     * @param {object[]} model Element-array or legacy hybrid-array candidate.
-     * @returns {object[]} Original exact array or intrinsic dense slot copy.
-     */
-    static #elementSlots(model) {
-        let prototype
-        let descriptors
-        try {
-            prototype = Object.getPrototypeOf(model)
-            descriptors = Object.getOwnPropertyDescriptors(model)
-        } catch {
-            return model
-        }
-        const lengthDescriptor = descriptors.length
-        const length =
-            lengthDescriptor && Object.hasOwn(lengthDescriptor, 'value')
-                ? lengthDescriptor.value
-                : null
-        if (
-            prototype !== Array.prototype ||
-            !Number.isSafeInteger(length) ||
-            length < 0
-        ) {
-            return model
-        }
-        const slots = new Array(length)
-        for (let index = 0; index < length; index += 1) {
-            const descriptor = descriptors[String(index)]
-            if (
-                !descriptor ||
-                !Object.hasOwn(descriptor, 'value') ||
-                descriptor.enumerable !== true
-            ) {
-                return model
-            }
-            slots[index] = descriptor.value
-        }
-        return Reflect.ownKeys(descriptors).length === length + 1
-            ? model
-            : slots
+        return CircuitJsonPcbPrimitiveIndex.rows(documentModel)
     }
 
     /**

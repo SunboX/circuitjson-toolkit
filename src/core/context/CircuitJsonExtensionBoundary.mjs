@@ -72,9 +72,23 @@ export class CircuitJsonExtensionBoundary {
     }
 
     /**
+     * Takes over toolkit-owned source data that its host sends to another
+     * context at once. Only the root is closed, because the receiving context
+     * seals the copy that it gets.
+     * @param {Record<string, any>} value Extension map of a toolkit.
+     * @returns {Record<string, any>} The same map as an owned root.
+     */
+    static ownForTransfer(value) {
+        CircuitJsonExtensionBoundary.#rejectBinaryRoot(value)
+        Object.freeze(value)
+        CircuitJsonExtensionBoundary.#markOwned(value)
+        return value
+    }
+
+    /**
      * Cooperatively adopts one structured-clone extension graph.
      * @param {unknown} value Extension candidate.
-     * @param {{ standardBuiltins?: boolean, yield: () => Promise<void> | void }} options Proven provenance and host scheduler.
+     * @param {{ standardBuiltins?: boolean, received?: boolean, yield: () => Promise<void> | void }} options Proven provenance and host scheduler.
      * @returns {Promise<unknown>} Deeply immutable owned extension metadata.
      */
     static async copyReadonlyAsync(value, options) {
@@ -93,6 +107,16 @@ export class CircuitJsonExtensionBoundary {
                 null,
                 options
             )
+        }
+        if (
+            options.received === true &&
+            (await StructuredDataSnapshot.sealReceivedAsync(
+                value,
+                options.yield
+            ))
+        ) {
+            CircuitJsonExtensionBoundary.#markOwned(value)
+            return value
         }
         const state = StructuredDataSnapshot.createState({
             ...EXTENSION_METADATA_LIMITS,
@@ -137,12 +161,14 @@ export class CircuitJsonExtensionBoundary {
      * @param {Record<string, any>} document Canonical document envelope.
      * @param {boolean} standardBuiltins Whether built-ins have local prototypes.
      * @param {() => Promise<void> | void} yieldControl Host scheduler.
+     * @param {boolean} [received] Whether the document came in a message of a sender that validated it.
      * @returns {Promise<unknown>} Owned extension root or undefined.
      */
     static async captureDocumentAsync(
         document,
         standardBuiltins,
-        yieldControl
+        yieldControl,
+        received = false
     ) {
         const descriptor =
             CircuitJsonExtensionBoundary.#documentDescriptor(document)
@@ -150,6 +176,7 @@ export class CircuitJsonExtensionBoundary {
         const captured = await CircuitJsonExtensionBoundary.copyReadonlyAsync(
             descriptor.value,
             {
+                received,
                 standardBuiltins,
                 yield: yieldControl
             }

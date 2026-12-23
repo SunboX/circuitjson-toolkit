@@ -268,18 +268,53 @@ export class ProtectedExtensionBinaryBoundary {
                 }
                 const binary = BinaryDataSnapshot.describeStandard(child)
                 if (!binary) continue
-                const ownedBinary = child
-                /** @returns {ArrayBuffer | Uint8Array | DataView} A defensive binary copy. */
-                const readBinary = () =>
-                    BinaryDataSnapshot.clone(ownedBinary, binary)
-                PROTECTED_BINARY_GETTERS.set(readBinary, binary.byteLength)
-                Object.defineProperty(current, key, {
-                    configurable: false,
-                    enumerable: descriptor.enumerable,
-                    get: readBinary
-                })
+                ProtectedExtensionBinaryBoundary.#hide(
+                    current,
+                    key,
+                    child,
+                    binary,
+                    descriptor.enumerable
+                )
             }
         }
+    }
+
+    /**
+     * Protects one binary property whose bytes nobody else holds, so they
+     * need no copy.
+     * @param {object} owner Extensible container of the binary value.
+     * @param {string | number} key Property key.
+     * @returns {void}
+     */
+    static protectOwnedProperty(owner, key) {
+        const value = owner[key]
+        const binary = BinaryDataSnapshot.describeStandard(value)
+        if (!binary) {
+            throw new TypeError(
+                'Canonical extension binary property changed during adoption.'
+            )
+        }
+        ProtectedExtensionBinaryBoundary.#hide(owner, key, value, binary, true)
+    }
+
+    /**
+     * Replaces one binary property by a getter that returns copies.
+     * @param {object} owner Container of the binary value.
+     * @param {PropertyKey} key Property key.
+     * @param {ArrayBuffer | ArrayBufferView} ownedBinary Bytes that stay behind the getter.
+     * @param {Record<string, any>} range Described range of these bytes.
+     * @param {boolean} enumerable Whether the property is enumerable.
+     * @returns {void}
+     */
+    static #hide(owner, key, ownedBinary, range, enumerable) {
+        /** @returns {ArrayBuffer | Uint8Array | DataView} A defensive binary copy. */
+        const readBinary = () => BinaryDataSnapshot.clone(ownedBinary, range)
+        PROTECTED_BINARY_GETTERS.set(readBinary, range.byteLength)
+        Object.defineProperty(owner, key, {
+            configurable: false,
+            enumerable,
+            get: readBinary
+        })
     }
 
     /**

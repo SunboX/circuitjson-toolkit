@@ -183,7 +183,7 @@ const context = await CircuitJsonDocumentContext.prepareStructuredCloneAsync(
 )
 ```
 
-`ownership: 'exclusive'` is mandatory. It transfers the exact platform
+Stating an ownership is mandatory. `'exclusive'` transfers the exact platform
 structured-clone graph destructively; the caller must relinquish all aliases
 and shared-memory writers until the promise settles. The optional `yield`
 callback is awaited after model validation and repeatedly between bounded
@@ -191,6 +191,18 @@ slices of record and dense-array traversal, Map/Set normalization, immutable
 text accounting, binary copying and installation, and property locking. A
 record may hold any number of properties within the extension limits; since
 1.4.11 wide records are divided into slices like everything else.
+
+A host that gets documents from its own parser worker can state
+`ownership: 'received'` since 1.4.29. It then vouches for more: the graph is the
+data of a message, its sender created the document with
+`DocumentResult.createValidatedOwned()`, and nothing else changes or freezes any
+part of it before the promise settles. Documents of one message may share parts.
+The model is validated as before. The retained source data is sealed in place on
+a single walk, without a second look at its descriptors, without the extension
+limits for its size, and without a copy of its binary values, which takes about
+a third of the time. The result is the same. Source data that holds a `Map`, a
+`Set`, a `Date`, a regular expression, shared memory, or a container inside of
+itself gets the complete adoption.
 
 Existing `CircuitJsonDocumentContext` inputs are already immutable and are
 reused immediately without an ownership declaration. During a new transfer,
@@ -328,6 +340,12 @@ expects to mutate it. Raw parser input, arbitrary caller objects, cross-realm
 values, proxies, and prototype-modified graphs must use
 `DocumentResult.createValidated()` instead. The method is exported from
 `circuitjson-toolkit/parser`, not from the exact root surface.
+
+`runtime.isTransferred: true` is for a document that the host sends to another
+context at once, such as the result of a parser worker. The model is validated
+and frozen as always, but the extension data stays open: it is neither walked,
+nor limited, nor sealed here, because the receiver seals its copy. Do not keep
+such a document in the context that created it.
 
 ### `Parser.parse(input, options?)`
 
@@ -470,15 +488,18 @@ validation-bound authority that downstream viewers and applications can trust.
 ### `CircuitJsonDocumentContext.prepareStructuredCloneAsync(input, options?)`
 
 Cooperatively validates and adopts an exact platform structured-clone result.
-`options.ownership` must be the literal string `exclusive`; it declares a
-destructive transfer and requires the caller to relinquish every alias and
-shared-memory writer until settlement. `options.indexes` accepts the same names
-as `prepare()`. `options.yield` may be an async or synchronous function; it is
+`options.ownership` must be one of the literal strings `exclusive` and
+`received`; both declare a destructive transfer and require the caller to
+relinquish every alias and shared-memory writer until settlement. `received` is
+for the data of a message whose sender created the document with
+`DocumentResult.createValidatedOwned()`, so its source data is sealed without a
+second inspection and without the extension limits for its size. `options.indexes`
+accepts the same names as `prepare()`. `options.yield` may be an async or synchronous function; it is
 awaited after model validation and between bounded slices of extension
 adoption and sealing. If omitted, the runtime uses `scheduler.yield()` when
 present or a zero-delay host task. The method returns a promise for the same
-immutable context shape. The cooperative path enforces the same extension
-limits as the uninterrupted one.
+immutable context shape. An `exclusive` transfer enforces the same extension
+limits as the uninterrupted path.
 
 When `input` is already a `CircuitJsonDocumentContext`, the method performs no
 transfer and reuses it immediately, so `options.ownership` is not required.
@@ -629,6 +650,18 @@ sourceComponents?)` returns `{ key, reference }` for every component, in the
   without an id, or with one that is taken, get a number: `M`, `M#2`, `M#3`.
 
 Both are methods of the retained class in `circuitjson-toolkit/extensions`.
+
+Hosts that need the primitives themselves get them from
+`PcbInteractionPrimitiveModel` in `circuitjson-toolkit/extensions`:
+
+- `PcbInteractionPrimitiveModel.build(document)` returns the bounds, layers,
+  components, nets, primitives, anchors, and groups of a board, and its reports:
+  `virtualLayers`, `diagnostics`, `airwires`, and `traceLengths`.
+- `PcbInteractionPrimitiveModel.buildGeometry(document)`, since 1.4.29, returns
+  the same model with empty reports and saves their preparation.
+
+A `CircuitJsonDocumentContext` keeps both models. They are read-only and share
+their parts with each other and with `PcbInteractionIndex`.
 
 ### `index.pick(point, options?)`
 
