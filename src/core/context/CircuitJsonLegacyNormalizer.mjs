@@ -212,6 +212,7 @@ export class CircuitJsonLegacyNormalizer {
             fields,
             normalizedType
         )
+        CircuitJsonLegacyNormalizer.#innerLayers(fields)
         if (normalizedType === 'pcb_board' && !Array.isArray(fields.outline)) {
             if (Array.isArray(fields.outline?.points)) {
                 fields.outline = fields.outline.points
@@ -589,9 +590,38 @@ export class CircuitJsonLegacyNormalizer {
             .trim()
             .toLowerCase()
         if (CircuitJsonCopperLayers.has(text)) return text
+        const inner = CircuitJsonCopperLayers.innerName(text)
+        if (inner) return inner
         if (text === '1') return 'top'
         if (text === '32') return 'bottom'
         return /bottom|back|^b[._-]/u.test(text) ? 'bottom' : 'top'
+    }
+
+    /**
+     * Names the inner layers of a row as the schema does. All other layers stay
+     * as they are.
+     * @param {Record<string, any>} fields Element fields.
+     * @returns {void}
+     */
+    static #innerLayers(fields) {
+        if (typeof fields.layer === 'string') {
+            fields.layer =
+                CircuitJsonCopperLayers.innerName(fields.layer) || fields.layer
+        }
+        const descriptors = CircuitJsonLegacyNormalizer.#array(fields.layers)
+        if (!descriptors) return
+        const layers = Array.from(
+            { length: descriptors.length.value },
+            (_entry, index) => descriptors[String(index)].value
+        )
+        const named = layers.map((layer) =>
+            typeof layer === 'string'
+                ? CircuitJsonCopperLayers.innerName(layer) || layer
+                : layer
+        )
+        if (named.some((layer, index) => layer !== layers[index])) {
+            fields.layers = [...new Set(named)]
+        }
     }
 
     /**

@@ -2,6 +2,10 @@ import { CIRCUIT_JSON_UPSTREAM_VARIANT_SETS } from './CircuitJsonUpstreamSchema.
 
 const NAMES = new Set(CIRCUIT_JSON_UPSTREAM_VARIANT_SETS.pcbCopperLayers)
 const INNER_NAME = /^inner(\d+)$/u
+const ANY_INNER_NAME = /^(?:inner|in)0*([1-9]\d*)(?:[._]cu)?$/iu
+const LAST_INNER_PLACE = Math.max(
+    ...[...NAMES].map((name) => Number(INNER_NAME.exec(name)?.[1] ?? 0))
+)
 
 /**
  * Names the copper layers CircuitJSON knows, as the pinned schema lists them.
@@ -22,6 +26,18 @@ export class CircuitJsonCopperLayers {
      */
     static has(name) {
         return NAMES.has(name)
+    }
+
+    /**
+     * Returns the name of an inner layer. Deeper layers than CircuitJSON knows
+     * share the last name, since copper inside of a board must not appear on
+     * its outside.
+     * @param {unknown} name Layer name such as `inner12` or `In12.Cu`.
+     * @returns {string} Name that the schema lists, or an empty text for any other layer.
+     */
+    static innerName(name) {
+        const place = Number(ANY_INNER_NAME.exec(String(name ?? ''))?.[1] ?? 0)
+        return place ? 'inner' + Math.min(place, LAST_INNER_PLACE) : ''
     }
 
     /**
