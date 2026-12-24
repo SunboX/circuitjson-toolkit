@@ -545,6 +545,10 @@ deterministic, local, and independent of DOM APIs.
 Returns one SVG string. Common options include `side`, selected/hidden layers,
 hidden object categories, viewport controls, and shared style controls.
 
+Since 1.4.31 the texts of a copper group follow its shapes, so letters are not
+covered by lines of the same side. Browsers also paint shapes much slower in a
+new size when they follow many texts.
+
 ### `PcbSvgRenderer.renderLayers(document, options?)`
 
 Returns `{ schema, items, diagnostics, statistics }`. Every item contains

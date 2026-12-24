@@ -182,3 +182,46 @@ test('lines of a text stand below each other', () => {
         />A&lt;B<tspan x="6" dy="1\.127">C&amp;D<\/tspan><\/text>$/
     )
 })
+
+test('letters lie on top of the shapes that follow them', () => {
+    const [board] = createBoard({})
+    const markup = CircuitJsonPcbSvgRenderer.render([
+        board,
+        ...['top', 'bottom'].flatMap((layer) => [
+            {
+                type: 'pcb_silkscreen_text',
+                pcb_silkscreen_text_id: `text_${layer}`,
+                text: 'NEUTRAL',
+                font_size: 1,
+                layer,
+                anchor_position: { x: 6, y: 9 },
+                anchor_alignment: 'center'
+            },
+            ...[9, 12].map((y) => ({
+                type: 'pcb_silkscreen_line',
+                pcb_silkscreen_line_id: `line_${layer}_${y}`,
+                layer,
+                x1: 2,
+                y1: y,
+                x2: 18,
+                y2: y,
+                stroke_width: 0.5
+            }))
+        ])
+    ])
+
+    for (const group of ['subsurface', 'surface']) {
+        const [, copper] = new RegExp(
+            `<g class="pcb-copper pcb-copper--${group}">(.*?)</g>`,
+            'su'
+        ).exec(markup)
+        const tags = [...copper.matchAll(/<(text|line|path)\b/gu)].map(
+            ([, tag]) => tag
+        )
+
+        const firstText = tags.indexOf('text')
+
+        assert.equal(firstText, 2, 'both lines come before the text')
+        assert.ok(tags.slice(firstText).every((tag) => tag === 'text'))
+    }
+})
