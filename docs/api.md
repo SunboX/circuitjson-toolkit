@@ -651,6 +651,10 @@ sourceComponents?)` returns `{ key, reference }` for every component, in the
 
 Both are methods of the retained class in `circuitjson-toolkit/extensions`.
 
+Copper belongs to the net that its `source_net_id` or `pcb_net_id` refers to.
+Since 1.4.30 this is so for rows that state a name as well, since two nets may
+share it. The name counts only where the board has no net with the id.
+
 Hosts that need the primitives themselves get them from
 `PcbInteractionPrimitiveModel` in `circuitjson-toolkit/extensions`:
 

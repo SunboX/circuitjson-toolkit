@@ -36,7 +36,7 @@ export class CircuitJsonPcbNetMetadata {
     /**
      * Applies metadata to one primitive row.
      * @param {object} primitive Primitive row.
-     * @param {Map<string, object>} lookup Net lookup map.
+     * @param {{ byId: Map<string, object>, byName: Map<string, object> }} lookup Net entries.
      * @returns {object}
      */
     static #decoratePrimitive(primitive, lookup) {
@@ -60,39 +60,42 @@ export class CircuitJsonPcbNetMetadata {
     }
 
     /**
-     * Resolves the explicit net entry matching one primitive.
+     * Resolves the explicit net entry matching one primitive. An id refers to
+     * exactly one net, while a stated name may also belong to another one.
      * @param {object} primitive Primitive row.
-     * @param {Map<string, object>} lookup Net lookup map.
+     * @param {{ byId: Map<string, object>, byName: Map<string, object> }} lookup Net entries.
      * @returns {object | null}
      */
     static #primitiveNetEntry(primitive, lookup) {
         for (const candidate of [
-            primitive.netName,
             primitive.sourceNetId,
             primitive.pcbNetId,
             primitive.source?.source_net_id,
             primitive.source?.pcb_net_id
         ]) {
-            const key = String(candidate || '').trim()
-            if (key && lookup.has(key)) return lookup.get(key)
+            const entry = lookup.byId.get(String(candidate || '').trim())
+            if (entry) return entry
         }
-        return null
+
+        // Rows without a name have the id in its place.
+        const name = String(primitive.netName || '').trim()
+        return lookup.byName.get(name) || lookup.byId.get(name) || null
     }
 
     /**
-     * Builds a lookup keyed by net names and source IDs.
+     * Builds lookups of the net entries by their ids and by their names.
      * @param {{ elementsByType: Map<string, object[]> }} index Element index.
-     * @returns {Map<string, object>}
+     * @returns {{ byId: Map<string, object>, byName: Map<string, object> }}
      */
     static #lookup(index) {
-        const lookup = new Map()
+        const byId = new Map()
+        const byName = new Map()
         for (const entry of CircuitJsonPcbNetMetadata.#entries(index)) {
-            for (const key of [entry.name, entry.sourceNetId, entry.pcbNetId]) {
-                const text = String(key || '').trim()
-                if (text) lookup.set(text, entry)
-            }
+            if (entry.sourceNetId) byId.set(entry.sourceNetId, entry)
+            if (entry.pcbNetId) byId.set(entry.pcbNetId, entry)
+            byName.set(entry.name, entry)
         }
-        return lookup
+        return { byId, byName }
     }
 
     /**

@@ -144,6 +144,9 @@ Version 1.4.28 draws boards from raw rows faster. See the
 Version 1.4.29 prepares boards for drawings and clicks in about a quarter of the time. See the
 [1.4.29 release notes](docs/release-notes-v1.4.29.md).
 
+Version 1.4.30 keeps copper areas on their own net where two nets state the same name. See the
+[1.4.30 release notes](docs/release-notes-v1.4.30.md).
+
 Version 1.4.17 opens files of every `circuit-json` version from `0.0.446` to `0.0.575`,
 such as boards with texts that belong to no part. See the
 [1.4.17 release notes](docs/release-notes-v1.4.17.md).
