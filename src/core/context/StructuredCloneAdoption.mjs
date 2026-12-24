@@ -61,11 +61,12 @@ export class StructuredCloneAdoption {
      * bounded work slices.
      * @param {unknown} value Graph root that its sender has validated.
      * @param {() => Promise<void> | void} yieldControl Host scheduler.
+     * @param {{ allowsBinary?: boolean }} [options] Whether the graph may hold binary values, which it may by default.
      * @returns {Promise<boolean>} Whether the graph is sealed. Otherwise it needs a complete adoption.
      */
-    static async sealReceivedAsync(value, yieldControl) {
+    static async sealReceivedAsync(value, yieldControl, options) {
         return StructuredCloneAdoption.#complete(
-            new StructuredCloneReceivedPass().run(value),
+            new StructuredCloneReceivedPass(options).run(value),
             yieldControl
         )
     }

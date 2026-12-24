@@ -96,7 +96,8 @@ export class CircuitJsonDocumentContext {
      * With `received`, the host also vouches that the graph is the data of a
      * message, that its sender created the document as a validated document
      * result, and that nothing changes it before the adoption is complete.
-     * Its retained source data is then sealed without a second inspection.
+     * Its model and its retained source data are then sealed without a second
+     * inspection.
      * @param {unknown} input Structured-cloned document result or existing context.
      * @param {{ indexes?: unknown, ownership: 'exclusive' | 'received', yield?: () => Promise<void> | void }} [options] Requested indexes, required ownership authority, and host scheduler.
      * @returns {Promise<CircuitJsonDocumentContext>} Prepared request-scoped context.
@@ -269,9 +270,8 @@ export class CircuitJsonDocumentContext {
      */
     static async #fromInputAsync(input, options) {
         const document = CircuitJsonDocumentContext.#normalizeDocument(input)
-        const validationPasses = CircuitJsonValidationProof.has(document)
-            ? 0
-            : 1
+        const validationPasses =
+            options.received || CircuitJsonValidationProof.has(document) ? 0 : 1
         const readonlyDocument =
             await CircuitJsonValidationProof.validateAndAttachAsync(
                 document,

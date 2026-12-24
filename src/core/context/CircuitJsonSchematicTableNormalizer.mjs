@@ -9,12 +9,11 @@ const TABLE_TYPE = 'schematic_table'
 export class CircuitJsonSchematicTableNormalizer {
     /**
      * Normalizes every table cell in one model.
-     * @param {object[]} rows Model rows.
-     * @param {boolean} owned Whether rows may be mutated in place.
+     * @param {object[]} rows Model rows. Changed cells take the place of the given ones.
      * @param {'up' | 'down'} [yAxis] Direction in which the rows count `y`.
      * @returns {boolean} Whether any cell changed.
      */
-    static normalize(rows, owned, yAxis) {
+    static normalize(rows, yAxis) {
         const tableRows = rows.filter(
             (row) => CircuitJsonRowAxis.ownData(row, 'type') === TABLE_TYPE
         )
@@ -52,14 +51,7 @@ export class CircuitJsonSchematicTableNormalizer {
                 continue
             }
             changed = true
-            if (owned) {
-                for (const key of Object.keys(rows[index])) {
-                    delete rows[index][key]
-                }
-                Object.assign(rows[index], normalized)
-            } else {
-                rows[index] = normalized
-            }
+            rows[index] = normalized
         }
         return changed
     }
@@ -161,8 +153,23 @@ export class CircuitJsonSchematicTableNormalizer {
             table.columnOffsets[endColumn + 1] -
             table.columnOffsets[startColumn]
         const height = table.rowOffsets[endRow + 1] - table.rowOffsets[startRow]
-        const normalized = {
-            ...fields,
+        const {
+            row,
+            row_index,
+            rowIndex,
+            row_span,
+            rowSpan,
+            column,
+            col,
+            column_index,
+            columnIndex,
+            col_span,
+            column_span,
+            colSpan,
+            ...cell
+        } = fields
+        return {
+            ...cell,
             start_row_index: startRow,
             end_row_index: endRow,
             start_column_index: startColumn,
@@ -171,23 +178,6 @@ export class CircuitJsonSchematicTableNormalizer {
             width,
             height
         }
-        for (const key of [
-            'row',
-            'row_index',
-            'rowIndex',
-            'row_span',
-            'rowSpan',
-            'column',
-            'col',
-            'column_index',
-            'columnIndex',
-            'col_span',
-            'column_span',
-            'colSpan'
-        ]) {
-            delete normalized[key]
-        }
-        return normalized
     }
 
     /**

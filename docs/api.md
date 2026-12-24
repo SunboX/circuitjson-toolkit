@@ -197,12 +197,16 @@ A host that gets documents from its own parser worker can state
 data of a message, its sender created the document with
 `DocumentResult.createValidatedOwned()`, and nothing else changes or freezes any
 part of it before the promise settles. Documents of one message may share parts.
-The model is validated as before. The retained source data is sealed in place on
-a single walk, without a second look at its descriptors, without the extension
-limits for its size, and without a copy of its binary values, which takes about
-a third of the time. The result is the same. Source data that holds a `Map`, a
-`Set`, a `Date`, a regular expression, shared memory, or a container inside of
-itself gets the complete adoption.
+The model and the retained source data are sealed in place on a single walk,
+without a second look at their descriptors, without the extension limits for
+their size, and without a copy of binary values, which takes about a third of
+the time. The result is the same. Since 1.4.31 this includes the model, whose
+elements the sender has validated: they are not validated again, so
+`statistics.validationPasses` is 0, and no part of the work is longer than one
+slice. A model with values that no validated model can have gets the complete
+validation, which reports them. Source data that holds a `Map`, a `Set`, a
+`Date`, a regular expression, shared memory, or a container inside of itself
+gets the complete adoption.
 
 Existing `CircuitJsonDocumentContext` inputs are already immutable and are
 reused immediately without an ownership declaration. During a new transfer,
@@ -253,7 +257,8 @@ exports are explicitly retained by `/extensions`.
 Projects supported pre-union aliases onto the canonical element union. The
 default copy-on-write call preserves the exact input and element identities
 when no projection is needed. `{ owned: true }` may update a toolkit-owned
-mutable model in place before its single validation/proof pass.
+mutable model in place before its single validation/proof pass. Elements that
+lose an alias are replaced in it, so read them from the returned model.
 
 The canonical union is the pinned upstream schema, merged with its earlier
 versions, plus the source-neutral `schematic_image` and

@@ -62,6 +62,10 @@ const PCB_ROUTE_PATH_TYPES = new Set([
 
 /**
  * Projects explicitly supported pre-union shapes onto valid CircuitJSON.
+ *
+ * Rows that lose fields are built anew. Engines store a row whose fields were
+ * deleted in a form that is larger and slower to read, and a board has
+ * thousands of them.
  */
 export class CircuitJsonLegacyNormalizer {
     /**
@@ -89,12 +93,11 @@ export class CircuitJsonLegacyNormalizer {
                 if (type === 'pcb_plated_hole' && fields.pad_outline) {
                     hasPadOutline = true
                 }
-                CircuitJsonLegacyNormalizer.#fields(fields, type)
+                model[index] = CircuitJsonLegacyNormalizer.#fields(fields, type)
             }
             if (hasSchematicTable) {
                 CircuitJsonSchematicTableNormalizer.normalize(
                     model,
-                    true,
                     options.yAxis
                 )
             }
@@ -118,11 +121,7 @@ export class CircuitJsonLegacyNormalizer {
             if (normalized !== original) changed = true
         }
         if (
-            CircuitJsonSchematicTableNormalizer.normalize(
-                rows,
-                false,
-                options.yAxis
-            )
+            CircuitJsonSchematicTableNormalizer.normalize(rows, options.yAxis)
         ) {
             changed = true
         }
@@ -136,10 +135,10 @@ export class CircuitJsonLegacyNormalizer {
     static #element(element) {
         const record = CircuitJsonLegacyNormalizer.#capture(element)
         if (!record) return element
-        const { names, values, fields } = record
+        const { names, values } = record
         const type = values[names.indexOf('type')]
         if (typeof type !== 'string') return element
-        CircuitJsonLegacyNormalizer.#fields(fields, type)
+        const fields = CircuitJsonLegacyNormalizer.#fields(record.fields, type)
         return CircuitJsonLegacyNormalizer.#unchanged(names, values, fields)
             ? element
             : fields
@@ -211,14 +210,16 @@ export class CircuitJsonLegacyNormalizer {
         return true
     }
 
-    /** @param {Record<string, any>} fields Element fields. @param {string} type Type. @returns {void} */
+    /** @param {Record<string, any>} fields Element fields. @param {string} type Type. @returns {Record<string, any>} The same fields, or new ones without those that left. */
     static #fields(fields, type) {
         CircuitJsonLegacyNormalizer.#common(fields, type)
         if (type.startsWith('pcb_')) {
-            CircuitJsonLegacyNormalizer.#pcb(fields, type)
-        } else if (type.startsWith('schematic_')) {
+            return CircuitJsonLegacyNormalizer.#pcb(fields, type)
+        }
+        if (type.startsWith('schematic_')) {
             CircuitJsonLegacyNormalizer.#schematic(fields, type)
         }
+        return fields
     }
 
     /** @param {Record<string, any>} fields Element fields. @param {string} type Type. @returns {void} */
@@ -252,11 +253,11 @@ export class CircuitJsonLegacyNormalizer {
         }
     }
 
-    /** @param {Record<string, any>} fields Element fields. @param {string} type Type. @returns {void} */
-    static #pcb(fields, type) {
-        CircuitJsonLegacyNormalizer.#courtyard(fields, type)
+    /** @param {Record<string, any>} row Element fields. @param {string} type Type. @returns {Record<string, any>} The same fields, or new ones without those that left. */
+    static #pcb(row, type) {
+        let fields = CircuitJsonLegacyNormalizer.#courtyard(row, type)
         const normalizedType = fields.type
-        CircuitJsonLegacyNormalizer.#padClearanceDiagnostic(
+        fields = CircuitJsonLegacyNormalizer.#padClearanceDiagnostic(
             fields,
             normalizedType
         )
@@ -427,10 +428,8 @@ export class CircuitJsonLegacyNormalizer {
             fields.outline ??=
                 fields.points ?? fields.route ?? fields.path ?? []
             fields.stroke_width ??= fields.width
-            delete fields.points
-            delete fields.route
-            delete fields.path
-            delete fields.width
+            const { points, route, path, width, ...outline } = fields
+            fields = outline
         }
         if (COURTYARD_TYPES.has(normalizedType)) {
             fields.pcb_component_id ??= ''
@@ -445,14 +444,14 @@ export class CircuitJsonLegacyNormalizer {
         if (PCB_ROUTE_PATH_TYPES.has(normalizedType)) {
             fields.route ??= fields.points ?? fields.path ?? []
             fields.stroke_width ??= fields.width ?? 0
-            delete fields.points
-            delete fields.path
-            delete fields.width
+            const { points, path, width, ...line } = fields
+            fields = line
         }
         if (normalizedType === 'pcb_fabrication_note_dimension') {
             fields.from ??= fields.start
             fields.to ??= fields.end
         }
+        return fields
     }
 
     /**
@@ -484,7 +483,7 @@ export class CircuitJsonLegacyNormalizer {
      * Projects historical SMT-pad diagnostic relations onto upstream pad ids.
      * @param {Record<string, any>} fields Diagnostic fields.
      * @param {string} type Diagnostic type.
-     * @returns {void}
+     * @returns {Record<string, any>} The same fields, or new ones without the historical relations.
      */
     static #padClearanceDiagnostic(fields, type) {
         if (type === 'pcb_pad_pad_clearance_error') {
@@ -494,30 +493,30 @@ export class CircuitJsonLegacyNormalizer {
                     (value) => typeof value === 'string' && value
                 )
             fields.error_type = type
-            delete fields.pcb_smtpad_ids
-            delete fields.pcb_smtpad_id
-            delete fields.pcb_pad_id
-            return
+            const { pcb_smtpad_ids, pcb_smtpad_id, pcb_pad_id, ...error } =
+                fields
+            return error
         }
         if (type === 'pcb_pad_trace_clearance_error') {
             fields.pcb_pad_id ??= fields.pcb_smtpad_id
             fields.error_type = type
-            delete fields.pcb_smtpad_id
-            return
+            const { pcb_smtpad_id, ...error } = fields
+            return error
         }
         if (type === 'pcb_via_clearance_error') {
             fields.pcb_error_id ??= fields.pcb_via_clearance_error_id
             fields.error_type = type
-            delete fields.pcb_via_clearance_error_id
-            return
+            const { pcb_via_clearance_error_id, ...error } = fields
+            return error
         }
         if (type === 'pcb_via_trace_clearance_error') {
             fields.error_type = type
         }
+        return fields
     }
 
-    /** @param {Record<string, any>} fields Element fields. @param {string} type Type. @returns {void} */
-    static #courtyard(fields, type) {
+    /** @param {Record<string, any>} row Element fields. @param {string} type Type. @returns {Record<string, any>} The same fields, or new ones of a current courtyard. */
+    static #courtyard(row, type) {
         if (
             ![
                 'pcb_courtyard',
@@ -525,12 +524,14 @@ export class CircuitJsonLegacyNormalizer {
                 'pcb_courtyard_path'
             ].includes(type)
         ) {
-            return
+            return row
         }
+        let fields = row
         if (type === 'pcb_courtyard') {
             fields.type = 'pcb_courtyard_rect'
             fields.pcb_courtyard_rect_id = fields.pcb_courtyard_id
-            delete fields.pcb_courtyard_id
+            const { pcb_courtyard_id, ...rectangle } = fields
+            fields = rectangle
         } else {
             fields.type = 'pcb_courtyard_outline'
             fields.legacy_shape =
@@ -545,21 +546,26 @@ export class CircuitJsonLegacyNormalizer {
                           fields.end ?? { x: fields.x2, y: fields.y2 }
                       ]
                     : (fields.route ?? fields.points ?? fields.path ?? [])
-            delete fields.pcb_courtyard_line_id
-            delete fields.pcb_courtyard_path_id
-            delete fields.start
-            delete fields.end
-            delete fields.x1
-            delete fields.y1
-            delete fields.x2
-            delete fields.y2
-            delete fields.route
-            delete fields.points
-            delete fields.path
-            delete fields.width
+            const {
+                pcb_courtyard_line_id,
+                pcb_courtyard_path_id,
+                start,
+                end,
+                x1,
+                y1,
+                x2,
+                y2,
+                route,
+                points,
+                path,
+                width,
+                ...outline
+            } = fields
+            fields = outline
         }
         fields.pcb_component_id ??= ''
         fields.layer = CircuitJsonLegacyNormalizer.#side(fields.layer)
+        return fields
     }
 
     /** @param {Record<string, any>} fields Element fields. @param {string} type Type. @returns {void} */

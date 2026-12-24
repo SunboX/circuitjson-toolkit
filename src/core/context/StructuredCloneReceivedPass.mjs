@@ -17,10 +17,19 @@ const MAX_SLICE_WORK = 2_048
  * documents of one message can share parts.
  */
 export class StructuredCloneReceivedPass {
+    #allowsBinary
     #binaryKeys = null
     #open = []
     #pending = []
-    #work = 0;
+    #work = 0
+
+    /**
+     * Prepares one pass.
+     * @param {{ allowsBinary?: boolean }} [options] Whether the graph may hold binary values, which it may by default. A CircuitJSON model has none.
+     */
+    constructor({ allowsBinary = true } = {}) {
+        this.#allowsBinary = allowsBinary
+    }
 
     /**
      * Seals one graph of plain data and binary values. It stops at the first
@@ -131,6 +140,7 @@ export class StructuredCloneReceivedPass {
             this.#pending.push(value)
             return true
         }
+        if (!this.#allowsBinary) return false
         const binary = BinaryDataSnapshot.describeStandard(value)
         // The sender can still write to shared memory, so it has to be copied.
         if (!binary || !(binary.buffer instanceof ArrayBuffer)) return false

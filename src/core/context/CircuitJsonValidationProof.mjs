@@ -67,18 +67,49 @@ export class CircuitJsonValidationProof {
 
     /**
      * Validates a clone-owned model, yields to the host, and then seals its
-     * extension envelope without weakening the matching runtime proof.
+     * extension envelope without weakening the matching runtime proof. The
+     * model of a received message is only sealed, since its sender validated
+     * it.
      * @param {Record<string, any>} document Canonical document envelope.
      * @param {{ standardBuiltins?: boolean, received?: boolean, yield?: () => Promise<void> | void }} [options] Proven metadata provenance and host scheduler.
      * @returns {Promise<Record<string, any>>} The same read-only document envelope.
      */
     static async validateAndAttachAsync(document, options = {}) {
-        const model = CircuitJsonValidationProof.#validateModel(document)
-        await CircuitJsonValidationProof.#yieldToHost(options?.yield)
+        const yieldControl = () =>
+            CircuitJsonValidationProof.#yieldToHost(options?.yield)
+        const model =
+            (options?.received === true &&
+                (await CircuitJsonValidationProof.#sealReceivedModel(
+                    document,
+                    yieldControl
+                ))) ||
+            CircuitJsonValidationProof.#validateModel(document)
+        await yieldControl()
         return CircuitJsonValidationProof.#attachAndSealAsync(document, model, {
             ...options,
-            yield: () => CircuitJsonValidationProof.#yieldToHost(options?.yield)
+            yield: yieldControl
         })
+    }
+
+    /**
+     * Seals the model of a received message without a second validation.
+     * @param {Record<string, any>} document Canonical document envelope.
+     * @param {() => Promise<void>} yieldControl Host scheduler.
+     * @returns {Promise<object[] | null>} Sealed model, or null when it needs a complete validation.
+     */
+    static async #sealReceivedModel(document, yieldControl) {
+        const model = CircuitJsonValidationProof.#requireModelData(document)
+        if (CircuitJsonValidationProof.#matches(document, model)) return model
+        const isSealed = await CircuitJsonValidationAuthority.sealReceivedAsync(
+            model,
+            yieldControl
+        )
+        if (CircuitJsonValidationProof.#requireModelData(document) !== model) {
+            throw new TypeError(
+                'CircuitJSON document model changed during its adoption.'
+            )
+        }
+        return isSealed ? model : null
     }
 
     /**

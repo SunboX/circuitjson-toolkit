@@ -41,10 +41,11 @@ function createFields(native, model = []) {
 /**
  * Creates one document that its sender leaves open for the receiver.
  * @param {Record<string, unknown>} native Fake source data.
+ * @param {object[]} [model] CircuitJSON rows.
  * @returns {Record<string, any>} Document result.
  */
-function createTransferred(native) {
-    return DocumentResult.createValidatedOwned(createFields(native), {
+function createTransferred(native, model) {
+    return DocumentResult.createValidatedOwned(createFields(native, model), {
         isTransferred: true
     })
 }
@@ -187,6 +188,105 @@ test('received and exclusive documents have the same content', async () => {
         )
         assert.equal(Object.isFrozen(received.document.extensions), true, name)
     }
+})
+
+/**
+ * Creates fake rows with points, which are containers of their own.
+ * @param {number} count Number of rows.
+ * @returns {object[]} CircuitJSON rows.
+ */
+function createPaths(count) {
+    return Array.from({ length: count }, (_, index) => ({
+        type: 'pcb_silkscreen_path',
+        pcb_silkscreen_path_id: `path_${index}`,
+        pcb_component_id: 'pcb_component_0',
+        layer: 'top',
+        route: [
+            { x: index, y: 0 },
+            { x: index, y: 1.5 }
+        ],
+        stroke_width: 0.1
+    }))
+}
+
+/**
+ * Prepares a received copy whose model was changed on the way.
+ * @param {(copy: Record<string, any>) => void} change Changes the copy.
+ * @param {(copy: Record<string, any>) => void} [duringPause] Changes it while it is prepared.
+ * @returns {Promise<unknown>} Prepared context.
+ */
+function receiveChanged(change, duringPause = () => {}) {
+    const copy = structuredClone(
+        createTransferred({}, [{ ...COMPONENT }, ...createPaths(3_000)])
+    )
+    change(copy)
+    return prepareReceived(copy, () => duringPause(copy))
+}
+
+test('a received model is sealed without a second validation', async () => {
+    const document = createTransferred({}, [
+        { ...COMPONENT },
+        ...createPaths(3_000)
+    ])
+    const prepared = {}
+    for (const ownership of ['exclusive', 'received']) {
+        const copy = structuredClone(document)
+        const { model } = copy
+        let pauses = 0
+        const context =
+            await CircuitJsonDocumentContext.prepareStructuredCloneAsync(copy, {
+                indexes: ['elements'],
+                ownership,
+                yield: () => {
+                    pauses += 1
+                }
+            })
+        assert.equal(copy.model, model, ownership)
+        assert.equal(Object.isFrozen(model[3_000].route[1]), true, ownership)
+        prepared[ownership] = {
+            pauses,
+            passes: context.statistics.validationPasses,
+            graph: AdoptedGraph.describe(copy)
+        }
+    }
+
+    assert.deepEqual(prepared.received.graph, prepared.exclusive.graph)
+    assert.equal(prepared.exclusive.passes, 1)
+    assert.equal(prepared.received.passes, 0)
+    // 3,000 rows with 9,000 containers in them have 39,000 properties.
+    assert.ok(
+        prepared.received.pauses - prepared.exclusive.pauses >= 39_000 / 2_048
+    )
+})
+
+test('a received model that no sender can have validated is checked', async () => {
+    for (const value of [new Date(0), new Uint8Array(2), new Map()]) {
+        await assert.rejects(
+            receiveChanged((copy) => {
+                copy.model[2_000].route[1] = value
+            }),
+            /only primitives, plain objects and arrays/u
+        )
+    }
+    await assert.rejects(
+        receiveChanged((copy) => {
+            copy.model.push({ type: 'source_component' })
+            copy.model.length += 1
+        }),
+        /must use dense arrays/u
+    )
+})
+
+test('a received model must stay in place while it is sealed', async () => {
+    await assert.rejects(
+        receiveChanged(
+            () => {},
+            (copy) => {
+                copy.model = [...copy.model]
+            }
+        ),
+        /model changed during its adoption/u
+    )
 })
 
 test('received arrays with holes or further properties are rejected', async () => {
