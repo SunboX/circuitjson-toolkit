@@ -175,6 +175,12 @@ relations, and worker-received native extensions. Performance gates cover
 rendering, and clone allocation so compatibility does not add an
 application-visible slow path.
 
+Progress tests run a loader with a clock of their own, on which every report of
+the parsers comes late enough for a row. They require that the work never goes
+back, that no single step is most of it, that a listener does not change the
+result, and that functions of the caller are no part of the load. The source
+toolkits have such tests for every kind of file that they read.
+
 ## Fixture policy
 
 Use only small synthetic, obfuscated, repository-owned samples. Never commit

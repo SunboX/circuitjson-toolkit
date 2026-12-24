@@ -150,6 +150,9 @@ Version 1.4.30 keeps copper areas on their own net where two nets state the same
 Version 1.4.31 takes boards over from a parser worker without checking them twice, and draws letters
 above the lines of their side. See the [1.4.31 release notes](docs/release-notes-v1.4.31.md).
 
+Version 1.4.32 tells how far a project is loaded, also while a single large file is read. See the
+[1.4.32 release notes](docs/release-notes-v1.4.32.md).
+
 Version 1.4.17 opens files of every `circuit-json` version from `0.0.446` to `0.0.575`,
 such as boards with texts that belong to no part. See the
 [1.4.17 release notes](docs/release-notes-v1.4.17.md).
@@ -452,6 +455,7 @@ copy while keeping sync, direct async, and worker results mutation-isolated.
 ## Documentation
 
 - [API reference](docs/api.md)
+- [Progress of a load](docs/progress.md)
 - [Capability inventory](docs/capabilities.md)
 - [Migration from 1.0.17](docs/migration.md)
 - [Model and envelope format](docs/model-format.md)

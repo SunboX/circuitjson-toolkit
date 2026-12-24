@@ -5,6 +5,7 @@ import { ToolkitProgress } from './contracts/ToolkitProgress.mjs'
 import { AsyncInputOwnership } from './AsyncInputOwnership.mjs'
 import { BinaryDataSnapshot } from './context/BinaryDataSnapshot.mjs'
 import { ParserOptions } from './ParserOptions.mjs'
+import { WorkProgress } from './WorkProgress.mjs'
 import { CircuitJsonLegacyNormalizer } from './context/CircuitJsonLegacyNormalizer.mjs'
 import { ParserWorkerClient } from './worker/ParserWorkerClient.mjs'
 
@@ -14,6 +15,9 @@ const PROGRESS_MESSAGES = {
     validate: 'Validating CircuitJSON.',
     complete: 'CircuitJSON parsing complete.'
 }
+
+/** Share of the time that a file takes to become rows. */
+const DECODE_SHARE = 0.35
 
 /**
  * Parses standalone CircuitJSON inputs into canonical document envelopes.
@@ -155,8 +159,16 @@ export class Parser {
             normalized.options.reports,
             normalized.input.fileName
         )
-        const model = Parser.#decode(normalized)
-        return Parser.#document(normalized, model)
+        const model = WorkProgress.part(
+            DECODE_SHARE,
+            () => Parser.#decode(normalized),
+            'decode'
+        )
+        return WorkProgress.part(
+            1,
+            () => Parser.#document(normalized, model),
+            'validate'
+        )
     }
 
     /**

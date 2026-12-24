@@ -20,11 +20,13 @@ const COMMON_SUBPATH_EXPORTS = {
         'ToolkitProgress',
         'TOOLKIT_WORKER_PROTOCOL',
         'ToolkitWorkerProtocol',
-        'ParserWorkerClient'
+        'ParserWorkerClient',
+        'WorkProgress'
     ],
     project: [
         'ProjectLoader',
         'ProjectResult',
+        'ProjectProgress',
         'ArchiveLimits',
         'ArchiveEntryPath',
         'ZipArchiveInspector'

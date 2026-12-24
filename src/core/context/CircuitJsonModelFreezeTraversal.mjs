@@ -1,3 +1,4 @@
+import { WorkProgress } from '../WorkProgress.mjs'
 import { OwnKeys } from './OwnKeys.mjs'
 
 const SMALL_CONTAINER_PROPERTIES = 8
@@ -36,9 +37,13 @@ export class CircuitJsonModelFreezeTraversal {
      */
     visit(value) {
         const frames = []
+        let stop = 0
         this.#enter(value, frames)
         while (frames.length > 0) {
             const frame = frames[frames.length - 1]
+            if (frames.length === 1 && frame.index >= stop) {
+                stop = WorkProgress.at(frame.index, frame.count)
+            }
             if (frame.index < frame.count) {
                 const child = this.#property(
                     frame.value,

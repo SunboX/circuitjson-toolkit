@@ -5,6 +5,7 @@ import { AttachedValueLimits } from './AttachedValueLimits.mjs'
 import { Parser } from './Parser.mjs'
 import { ParserOptions } from './ParserOptions.mjs'
 import { ProjectAsyncInputOwner } from './ProjectAsyncInputOwner.mjs'
+import { ProjectProgress } from './ProjectProgress.mjs'
 import { ProjectResult } from './contracts/ProjectResult.mjs'
 import { ToolkitDiagnostic } from './contracts/ToolkitDiagnostic.mjs'
 import { ToolkitError } from './contracts/ToolkitError.mjs'
@@ -27,6 +28,10 @@ const PARSER_OPTION_KEYS = [
     'signal',
     'onProgress'
 ]
+
+/** Milliseconds that a file usually takes, for itself and for each byte. */
+const FILE_DURATION = 1
+const BYTE_DURATION = 9e-6
 
 /**
  * Loads one or more named CircuitJSON entries into a canonical project result.
@@ -169,13 +174,21 @@ export class ProjectLoader {
         await ProjectLoader.#yieldToHost(Boolean(normalizedOptions.signal))
         ProjectLoader.#assertNotCancelled(normalizedOptions.signal)
 
+        const steps = new ProjectProgress(
+            classified.candidates.map(({ name, byteLength }) => ({
+                name,
+                duration: FILE_DURATION + byteLength * BYTE_DURATION
+            })),
+            normalizedOptions.documentProgress && normalizedOptions.onProgress
+        )
         progress = ProjectLoader.#progress(
             normalizedOptions,
             {
                 stage: 'project',
                 completed: 0,
                 total: classified.candidates.length,
-                message: 'Loading CircuitJSON project entries.'
+                message: 'Loading CircuitJSON project entries.',
+                work: steps.work
             },
             progress
         )
@@ -185,11 +198,13 @@ export class ProjectLoader {
         for (let index = 0; index < classified.candidates.length; index += 1) {
             await ProjectLoader.#yieldToHost(Boolean(normalizedOptions.signal))
             ProjectLoader.#assertNotCancelled(normalizedOptions.signal)
-            ProjectLoader.#parseEntry(
-                classified.candidates[index],
-                normalizedOptions,
-                documents,
-                diagnostics
+            steps.read(index, () =>
+                ProjectLoader.#parseEntry(
+                    classified.candidates[index],
+                    normalizedOptions,
+                    documents,
+                    diagnostics
+                )
             )
             progress = ProjectLoader.#progress(
                 normalizedOptions,
@@ -198,7 +213,8 @@ export class ProjectLoader {
                     completed: index + 1,
                     total: classified.candidates.length,
                     detail: classified.candidates[index].name,
-                    message: 'Loaded CircuitJSON project entry.'
+                    message: 'Loaded CircuitJSON project entry.',
+                    work: steps.work
                 },
                 progress
             )
@@ -288,7 +304,11 @@ export class ProjectLoader {
                     ? descriptors.archiveLimits.value
                     : undefined
             )
-            return { ...normalized, archiveLimits }
+            return {
+                ...normalized,
+                archiveLimits,
+                documentProgress: descriptors.documentProgress?.value === true
+            }
         } catch (error) {
             throw ProjectLoader.#inputError(error)
         }

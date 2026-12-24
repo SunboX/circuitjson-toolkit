@@ -450,6 +450,13 @@ symbol entry fields are ignored consistently.
 Asynchronous equivalent with common progress, cancellation, and worker
 behavior.
 
+#### Progress within a document
+
+A loader reports when it begins and after each document. With
+`documentProgress: true` it also tells how far it is inside of a document. See
+[Progress of a load](progress.md), which also describes `ProjectProgress` and
+`WorkProgress` for loaders of source formats.
+
 ### `ProjectLoader.tryLoad(entries, options?)`
 
 Returns a discriminated success or failure record without throwing public load

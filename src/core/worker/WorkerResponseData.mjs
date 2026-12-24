@@ -95,7 +95,8 @@ const PROGRESS_FIELDS = new Set([
     'completed',
     'total',
     'message',
-    'document'
+    'document',
+    'work'
 ])
 const PROGRESS_STAGES = new Set([
     'detect',
@@ -238,6 +239,20 @@ export class WorkerResponseData {
                 'Document progress'
             )
             fields.document = document
+        }
+        if (fields.work !== undefined) {
+            const amounts = ['completed', 'stepEnd', 'total']
+            const work = WorkerResponseData.#record(
+                fields.work,
+                'Progress work'
+            )
+            WorkerResponseData.#allowedKeys(
+                work,
+                new Set(amounts),
+                new Set(amounts),
+                'Progress work'
+            )
+            fields.work = work
         }
         try {
             return ToolkitProgress.create(fields, previous)

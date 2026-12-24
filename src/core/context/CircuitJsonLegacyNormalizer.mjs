@@ -1,6 +1,7 @@
 import { CircuitJsonCopperLayers } from '../CircuitJsonCopperLayers.mjs'
 import { CircuitJsonPcbPadOutline } from '../CircuitJsonPcbPadOutline.mjs'
 import { CircuitJsonUnits } from '../CircuitJsonUnits.mjs'
+import { WorkProgress } from '../WorkProgress.mjs'
 import { CircuitJsonSchematicTableNormalizer } from './CircuitJsonSchematicTableNormalizer.mjs'
 
 const EMPTY_LIST = Object.freeze([])
@@ -79,7 +80,9 @@ export class CircuitJsonLegacyNormalizer {
             if (!Array.isArray(model)) return model
             let hasSchematicTable = false
             let hasPadOutline = false
+            let stop = 0
             for (let index = 0; index < model.length; index += 1) {
+                if (index >= stop) stop = WorkProgress.at(index, model.length)
                 const fields = model[index]
                 const type = fields?.type
                 if (

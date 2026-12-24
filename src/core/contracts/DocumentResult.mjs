@@ -3,11 +3,15 @@ import { CircuitJsonExtensionBoundary } from '../context/CircuitJsonExtensionBou
 import { CircuitJsonReadOnlyDocument } from '../context/CircuitJsonReadOnlyDocument.mjs'
 import { CircuitJsonSerializedInputAudit } from '../CircuitJsonSerializedInputAudit.mjs'
 import { CIRCUIT_JSON_UPSTREAM_PROVENANCE } from '../CircuitJsonUpstreamSchema.mjs'
+import { WorkProgress } from '../WorkProgress.mjs'
 import { ToolkitAsset } from './ToolkitAsset.mjs'
 import { ToolkitDiagnostic, cloneSafeValue } from './ToolkitDiagnostic.mjs'
 
 const DOCUMENT_SCHEMA = 'ecad-toolkit.document.v1'
 const EXTENSION_SCHEMA = 'ecad-toolkit.extension.v1'
+
+/** Share of the time that a document takes to copy the facts of its source. */
+const COPY_SHARE = 0.6
 
 /**
  * Builds canonical document result envelopes.
@@ -126,9 +130,11 @@ export class DocumentResult {
                 writable: false
             })
         }
-        return CircuitJsonValidationProof.validateAndAttach(document, {
-            standardBuiltins
-        })
+        return WorkProgress.part(1, () =>
+            CircuitJsonValidationProof.validateAndAttach(document, {
+                standardBuiltins
+            })
+        )
     }
 
     /**
@@ -183,10 +189,12 @@ export class DocumentResult {
                 )
             }
             if (options.standardBuiltins === true) {
-                return CircuitJsonReadOnlyDocument.copyReadonlyExtensionValue(
-                    DocumentResult.#normalizedExtension(format, candidate),
-                    null,
-                    { standardBuiltins: true }
+                return WorkProgress.part(COPY_SHARE, () =>
+                    CircuitJsonReadOnlyDocument.copyReadonlyExtensionValue(
+                        DocumentResult.#normalizedExtension(format, candidate),
+                        null,
+                        { standardBuiltins: true }
+                    )
                 )
             }
             return CircuitJsonReadOnlyDocument.copyReadonlyExtensionValue(

@@ -34,6 +34,7 @@ test('required project files exist', async () => {
         'NOTICE.md',
         'docs/api.md',
         'docs/model-format.md',
+        'docs/progress.md',
         'docs/testing.md',
         'docs/release-notes-v1.1.1.md',
         'docs/release-notes-v1.1.2.md',
@@ -117,6 +118,7 @@ test('package exports public entrypoints', async () => {
         'git+https://github.com/SunboX/circuitjson-toolkit.git'
     )
     assert.equal(pkg.files.includes('docs/api.md'), true)
+    assert.equal(pkg.files.includes('docs/progress.md'), true)
     assert.equal(pkg.files.includes('REUSE.toml'), true)
     assert.equal(pkg.scripts.test, 'node scripts/run-tests.mjs')
 })

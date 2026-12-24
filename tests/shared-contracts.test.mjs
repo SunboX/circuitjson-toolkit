@@ -441,3 +441,37 @@ test('project progress carries bounded document counts through the worker respon
         )
     )
 })
+
+test('progress rows state the work of a load in order', async () => {
+    const { WorkerResponseData } =
+        await import('../src/core/worker/WorkerResponseData.mjs')
+    const row = {
+        stage: 'project',
+        completed: 0,
+        total: 1,
+        work: { completed: 12.5, stepEnd: 40, total: 90.25 }
+    }
+    assert.deepEqual(ToolkitProgress.create(row), row)
+    assert.deepEqual(WorkerResponseData.progress(row, null), row)
+
+    for (const work of [
+        null,
+        {},
+        { completed: -1, stepEnd: 40, total: 90 },
+        { completed: 41, stepEnd: 40, total: 90 },
+        { completed: 12, stepEnd: 91, total: 90 },
+        { completed: 12, stepEnd: 40, total: Infinity },
+        { completed: '12', stepEnd: 40, total: 90 }
+    ]) {
+        assert.throws(() => ToolkitProgress.create({ ...row, work }), {
+            code: 'ERR_PROGRESS_COUNT'
+        })
+        assert.throws(() => WorkerResponseData.progress({ ...row, work }, null))
+    }
+    assert.throws(() =>
+        WorkerResponseData.progress(
+            { ...row, work: { ...row.work, additional: true } },
+            null
+        )
+    )
+})

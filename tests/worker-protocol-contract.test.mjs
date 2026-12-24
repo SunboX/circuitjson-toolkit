@@ -245,6 +245,38 @@ test('worker client matches direct parse without detaching input by default', as
     client.dispose()
 })
 
+test('worker client passes on the steps of each document on request', async () => {
+    const client = new ParserWorkerClient({
+        createWorker: () => new FakeToolkitWorker(createHandlers())
+    })
+    const entries = [
+        { name: 'first.json', data: '[]' },
+        { name: 'second.json', data: '[]' }
+    ]
+    const rows = []
+    const project = await client.loadProject(entries, {
+        documentProgress: true,
+        onProgress: (row) => rows.push(row)
+    })
+
+    assert.deepEqual(project, ProjectLoader.load(entries))
+    assert.deepEqual(
+        rows
+            .filter(({ document }) => document)
+            .map(({ detail, document }) => [detail, document.phase]),
+        [
+            ['first.json', 'decode'],
+            ['first.json', 'validate'],
+            ['second.json', 'decode'],
+            ['second.json', 'validate']
+        ]
+    )
+    const { work } = rows.filter(({ stage }) => stage === 'project').at(-1)
+    assert.ok(work.total > 0)
+    assert.equal(work.completed, work.total)
+    client.dispose()
+})
+
 test('sync, direct async, and worker paths isolate shared input mutation equally', async () => {
     const syncFixture = createSharedParserInput()
     const sync = Parser.parse(syncFixture.input, { decodeAssets: 'full' })

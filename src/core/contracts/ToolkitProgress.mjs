@@ -54,36 +54,75 @@ export class ToolkitProgress {
             result.message = String(fields.message)
         }
         if (fields.document !== undefined) {
-            const doc = fields.document
-            if (
-                stage !== 'project' ||
-                typeof doc?.phase !== 'string' ||
-                !doc.phase ||
-                doc.phase.length > 128
-            ) {
-                throw ToolkitProgress.#error(
-                    'ERR_PROGRESS_STAGE',
-                    'Invalid document progress phase.'
-                )
-            }
-            const document = { phase: doc.phase }
-            for (const key of ['completed', 'total']) {
-                if (doc[key] === undefined) continue
-                if (!Number.isSafeInteger(doc[key]) || doc[key] < 0)
-                    throw ToolkitProgress.#error(
-                        'ERR_PROGRESS_COUNT',
-                        'Invalid document progress count.'
-                    )
-                document[key] = doc[key]
-            }
-            if (document.completed > document.total)
-                throw ToolkitProgress.#error(
-                    'ERR_PROGRESS_COUNT',
-                    'Document progress exceeds its total.'
-                )
-            result.document = document
+            result.document = ToolkitProgress.#document(fields.document, stage)
+        }
+        if (fields.work !== undefined) {
+            result.work = ToolkitProgress.#work(fields.work)
         }
         return result
+    }
+
+    /**
+     * Normalizes the step that a document of a project is in.
+     * @param {unknown} candidate Step with the number of its objects.
+     * @param {string} stage Stage of the row.
+     * @returns {{ phase: string, completed?: number, total?: number }}
+     */
+    static #document(candidate, stage) {
+        if (
+            stage !== 'project' ||
+            typeof candidate?.phase !== 'string' ||
+            !candidate.phase ||
+            candidate.phase.length > 128
+        ) {
+            throw ToolkitProgress.#error(
+                'ERR_PROGRESS_STAGE',
+                'Invalid document progress phase.'
+            )
+        }
+        const document = { phase: candidate.phase }
+        for (const key of ['completed', 'total']) {
+            if (candidate[key] === undefined) continue
+            if (!Number.isSafeInteger(candidate[key]) || candidate[key] < 0) {
+                throw ToolkitProgress.#error(
+                    'ERR_PROGRESS_COUNT',
+                    'Invalid document progress count.'
+                )
+            }
+            document[key] = candidate[key]
+        }
+        if (document.completed > document.total) {
+            throw ToolkitProgress.#error(
+                'ERR_PROGRESS_COUNT',
+                'Document progress exceeds its total.'
+            )
+        }
+
+        return document
+    }
+
+    /**
+     * Normalizes the work of a load. It is counted in the milliseconds that it
+     * usually takes, so `completed / total` is the share of the loading time
+     * that is over, and `stepEnd / total` the share when the running step ends.
+     * @param {unknown} candidate Amounts of work.
+     * @returns {{ completed: number, stepEnd: number, total: number }}
+     */
+    static #work(candidate) {
+        const { completed, stepEnd, total } = candidate || {}
+        const isOrdered = completed >= 0 && completed <= stepEnd
+        if (
+            ![completed, stepEnd, total].every(Number.isFinite) ||
+            !isOrdered ||
+            stepEnd > total
+        ) {
+            throw ToolkitProgress.#error(
+                'ERR_PROGRESS_COUNT',
+                'Progress work must be finite, non-negative, and in order.'
+            )
+        }
+
+        return { completed, stepEnd, total }
     }
 
     /**

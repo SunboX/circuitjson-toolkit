@@ -6,6 +6,7 @@ import {
 } from './CircuitJsonUpstreamSchema.mjs'
 import { CircuitJsonToolkitElementSchema } from './CircuitJsonToolkitElementSchema.mjs'
 import { CircuitJsonUpstreamValidator } from './CircuitJsonUpstreamValidator.mjs'
+import { WorkProgress } from './WorkProgress.mjs'
 import { CircuitJsonModelFreezeTraversal } from './context/CircuitJsonModelFreezeTraversal.mjs'
 
 const KNOWN_ELEMENT_TYPES = CIRCUIT_JSON_ELEMENT_TYPES
@@ -18,6 +19,10 @@ const VARIANT_SETS = Object.fromEntries(
     ])
 )
 const SORTED_VARIANT_SET_NAMES = Object.keys(VARIANT_SETS).sort()
+
+/** Shares of the time that the steps of a validation take. */
+const TRAVERSAL_SHARE = 0.55
+const CHECK_SHARE = 0.35
 
 /** @typedef {{ set: string, value: string }} CircuitJsonVariantDiff */
 /** @typedef {{ elementTypes: string[], idFieldExceptions: string[], variantSets: Record<string, string[]> }} CircuitJsonSchemaSnapshot */
@@ -37,24 +42,42 @@ export class CircuitJsonElementValidator {
         if (!Array.isArray(value)) {
             return ['Expected a CircuitJSON element array.']
         }
-        const traversal = new CircuitJsonModelFreezeTraversal(
-            value,
-            options.freeze === true
+        const traversal = WorkProgress.part(
+            TRAVERSAL_SHARE,
+            () =>
+                new CircuitJsonModelFreezeTraversal(
+                    value,
+                    options.freeze === true
+                )
         )
         const errors = traversal.errors()
         if (errors.length === 0) {
             // The traversal has proven a dense array of plain data properties.
-            for (let index = 0; index < value.length; index += 1) {
-                const elementErrors =
-                    CircuitJsonElementValidator.#validateElementData(
-                        value[index],
-                        index
-                    )
-                if (elementErrors.length > 0) errors.push(...elementErrors)
-            }
+            WorkProgress.part(CHECK_SHARE, () =>
+                CircuitJsonElementValidator.#validateElements(value, errors)
+            )
         }
         traversal.commit(errors.length === 0)
         return errors
+    }
+
+    /**
+     * Validates all elements of a dense array.
+     * @param {unknown[]} elements Candidate elements.
+     * @param {string[]} errors List that takes the errors.
+     * @returns {void}
+     */
+    static #validateElements(elements, errors) {
+        let stop = 0
+        for (let index = 0; index < elements.length; index += 1) {
+            if (index >= stop) stop = WorkProgress.at(index, elements.length)
+            const elementErrors =
+                CircuitJsonElementValidator.#validateElementData(
+                    elements[index],
+                    index
+                )
+            if (elementErrors.length > 0) errors.push(...elementErrors)
+        }
     }
 
     /**
