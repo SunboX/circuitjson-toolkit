@@ -98,8 +98,8 @@ export class CircuitJsonPcbSvgRenderer {
      * @returns {string}
      */
     static #renderCopper(model, side) {
-        const surface = []
-        const subsurface = []
+        const surface = { shapes: [], texts: [] }
+        const subsurface = { shapes: [], texts: [] }
         for (const primitive of model.primitives) {
             const markup =
                 CircuitJsonPcbSvgRenderer.#renderCopperPrimitive(primitive)
@@ -110,17 +110,22 @@ export class CircuitJsonPcbSvgRenderer {
             )
                 ? surface
                 : subsurface
-            target.push(markup)
+            // Letters stay on top of the shapes. Browsers also paint shapes
+            // much slower in a new size when they follow many texts.
+            target[markup.startsWith('<text') ? 'texts' : 'shapes'].push(markup)
         }
         return (
             '<g class="pcb-copper pcb-copper--subsurface">' +
-            subsurface.join('') +
+            subsurface.shapes.join('') +
+            subsurface.texts.join('') +
             '</g>' +
             '<g class="pcb-copper pcb-copper--surface">' +
-            surface.join('') +
+            surface.shapes.join('') +
+            surface.texts.join('') +
             '</g>'
         )
     }
+
     /**
      * Renders one copper primitive.
      * @param {object} primitive Primitive row.
