@@ -153,6 +153,9 @@ above the lines of their side. See the [1.4.31 release notes](docs/release-notes
 Version 1.4.32 tells how far a project is loaded, also while a single large file is read. See the
 [1.4.32 release notes](docs/release-notes-v1.4.32.md).
 
+Version 1.4.33 lets clicks, area selection, and the board drawing agree on what a pad, a text, or a
+drawing on the silkscreen is. See the [1.4.33 release notes](docs/release-notes-v1.4.33.md).
+
 Version 1.4.17 opens files of every `circuit-json` version from `0.0.446` to `0.0.575`,
 such as boards with texts that belong to no part. See the
 [1.4.17 release notes](docs/release-notes-v1.4.17.md).

@@ -103,8 +103,16 @@ export class CircuitJsonPcbPrimitiveBuilder {
                 index,
                 components.byPcbId
             ),
-            ...CircuitJsonPcbPrimitiveArtwork.cutoutPrimitives(index),
-            ...CircuitJsonPcbPrimitiveArtwork.build(index, components.byPcbId)
+            ...CircuitJsonPcbPrimitiveBuilder.#withPartSides(
+                [
+                    ...CircuitJsonPcbPrimitiveArtwork.cutoutPrimitives(index),
+                    ...CircuitJsonPcbPrimitiveArtwork.build(
+                        index,
+                        components.byPcbId
+                    )
+                ],
+                components.byPcbId
+            )
         ].filter(Boolean)
         const groupModel = CircuitJsonPcbPrimitiveGroups.build(
             index,
@@ -289,6 +297,27 @@ export class CircuitJsonPcbPrimitiveBuilder {
         }
 
         return { rows, byPcbId }
+    }
+
+    /**
+     * Names the side of the part that a drawing belongs to. Courtyards,
+     * keepouts, and lines of notes do not state the part itself, so that no
+     * click on them selects it. They still disappear together with it.
+     * @param {object[]} primitives Artwork primitives.
+     * @param {Map<string, object>} componentsByPcbId Component lookup.
+     * @returns {object[]}
+     */
+    static #withPartSides(primitives, componentsByPcbId) {
+        return primitives.map((primitive) => {
+            if (primitive.component) return primitive
+            const part = componentsByPcbId.get(
+                String(primitive.source?.pcb_component_id || '').trim()
+            )
+            const componentSide = CircuitJsonPcbPrimitiveFields.side(
+                part?.layer
+            )
+            return componentSide ? { ...primitive, componentSide } : primitive
+        })
     }
 
     /**

@@ -646,6 +646,43 @@ Import from the root or `circuitjson-toolkit/interaction`.
 Creates a reusable exact interaction service. Common defaults are `side`,
 `tolerance`, `hiddenLayers`, and `hiddenObjects`.
 
+`hiddenObjects` lists categories of board objects that a host does not show:
+
+| Category                              | Objects                                                             |
+| ------------------------------------- | ------------------------------------------------------------------- |
+| `components-top`, `components-bottom` | Everything that belongs to the parts on one side of the board       |
+| `pads`, `tracks`, `zones`             | Copper; `pads` are also drilled ones                                |
+| `vias`, `holes`                       | Vias, and holes without copper around them                          |
+| `silkscreen`, `fabrication`           | Drawings on these layers; notes without a layer are for fabrication |
+| `solder-mask`, `solder-paste`         | Openings of the mask, paste, and drawings on these layers           |
+| `courtyards`, `keepouts`              | Areas that keep free                                                |
+| `footprint-text`                      | Texts on every layer, except for the letters of dimensions          |
+| `page`                                | Board and its cutouts                                               |
+
+Other kinds of primitives, such as `thermal-spoke`, go by their own name.
+
+An object can belong to several categories. A text of a part on the silkscreen
+belongs to the parts of its side, to `silkscreen`, and to `footprint-text`, and
+it is hidden as soon as one of them is. The side of the part counts, so a text
+on the back of a part on the top is hidden together with that part.
+
+Since 1.4.33 clicks, area selection, and the board drawing share these
+categories. Every shape of a drawing names its own in the attribute
+`data-pcb-objects`, separated by spaces, so a host can fade or hide the same
+objects by styles:
+
+```css
+.pcb-svg [data-pcb-objects~='silkscreen'] {
+    opacity: 0;
+}
+```
+
+Pads and tracks without a part go without the attribute. Their classes `pcb-pad`
+and `pcb-track` tell the same. The group of a drilled pad names the categories of
+the pad, and the hole in it names `holes`. The ring and the hole of a via name
+their own, and their group does not. Shapes of one kind only, such as `pcb-board`
+or `pcb-ratsnest-line`, have a class instead.
+
 ### `index.hitTest(point, options?)`
 
 Returns ordered exact hits after spatial broad-phase filtering. Every row uses

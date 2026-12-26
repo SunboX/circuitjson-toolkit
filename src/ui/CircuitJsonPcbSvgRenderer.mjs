@@ -1,5 +1,6 @@
 import { CircuitJsonRowConventions } from '../core/CircuitJsonRowConventions.mjs'
 import { PcbInteractionPrimitiveModel } from '../core/PcbInteractionPrimitiveModel.mjs'
+import { PcbObjectCategories } from '../core/PcbObjectCategories.mjs'
 import { PcbRenderPlan } from '../core/rendering/PcbRenderPlan.mjs'
 import { CanonicalSvgDocument } from '../core/rendering/CanonicalSvgDocument.mjs'
 import { CircuitJsonPcbBoardSvgRenderer } from './CircuitJsonPcbBoardSvgRenderer.mjs'
@@ -486,7 +487,8 @@ export class CircuitJsonPcbSvgRenderer {
                 side
             ) +
             CircuitJsonPcbSvgRenderer.#renderDiagnostics(
-                model.diagnostics || []
+                model.diagnostics || [],
+                model.components || []
             )
         )
     }
@@ -646,11 +648,15 @@ export class CircuitJsonPcbSvgRenderer {
     }
 
     /**
-     * Renders diagnostic marker rows.
+     * Renders diagnostic marker rows. The marker of a part belongs to it.
      * @param {object[]} diagnostics Diagnostic rows.
+     * @param {object[]} components Parts.
      * @returns {string}
      */
-    static #renderDiagnostics(diagnostics) {
+    static #renderDiagnostics(diagnostics, components) {
+        const parts = new Map(
+            components.map((part) => [String(part.componentKey || ''), part])
+        )
         const markers = diagnostics.map(
             (diagnostic) =>
                 '<g class="pcb-diagnostic-marker pcb-diagnostic-marker--' +
@@ -661,6 +667,11 @@ export class CircuitJsonPcbSvgRenderer {
                 CircuitJsonPcbSvgRenderer.#escapeHtml(
                     diagnostic.componentKey || ''
                 ) +
+                PcbObjectCategories.ofComponent(
+                    parts.get(String(diagnostic.componentKey || ''))
+                )
+                    .map((category) => '" data-pcb-objects="' + category)
+                    .join('') +
                 '" data-net="' +
                 CircuitJsonPcbSvgRenderer.#escapeHtml(
                     diagnostic.netName || ''
@@ -698,6 +709,11 @@ export class CircuitJsonPcbSvgRenderer {
                     CircuitJsonPcbSvgRenderer.#escapeHtml(
                         'footprint:' + key + ':label'
                     ) +
+                    '" data-pcb-objects="' +
+                    [
+                        ...PcbObjectCategories.ofComponent(component),
+                        'footprint-text'
+                    ].join(' ') +
                     '" x="' +
                     CircuitJsonPcbSvgRenderer.#formatNumber(component.x || 0) +
                     '" y="' +

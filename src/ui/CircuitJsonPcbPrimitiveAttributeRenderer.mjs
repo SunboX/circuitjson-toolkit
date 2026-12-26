@@ -1,4 +1,8 @@
+import { PcbObjectCategories } from '../core/PcbObjectCategories.mjs'
 import { SafeXmlText } from './SafeXmlText.mjs'
+
+/** Categories that the class of a shape already tells. */
+const CLASS_CATEGORIES = { pad: 'pads', track: 'tracks' }
 
 /**
  * Renders shared SVG attributes for CircuitJSON PCB primitives.
@@ -34,10 +38,25 @@ export class CircuitJsonPcbPrimitiveAttributeRenderer {
                 : String(Boolean(covered))
         )
         add('data-primitive-kind', primitive.kind)
+        add('data-pcb-objects', this.#objectCategories(primitive))
         attributes.push(...this.#paintAttributes(primitive))
         const style = this.#styleAttribute(primitive)
         if (style) attributes.push(style)
         return attributes.join(' ')
+    }
+
+    /**
+     * Lists the categories of board objects that a primitive belongs to, by the
+     * names that the option `hiddenObjects` knows. Pads and tracks without a
+     * part go without them, as their class tells the only one. Drilled
+     * primitives consist of several shapes and name theirs by themselves.
+     * @param {object} primitive Primitive row.
+     * @returns {string}
+     */
+    static #objectCategories(primitive) {
+        if (primitive.kind === 'via') return ''
+        const categories = PcbObjectCategories.of(primitive).join(' ')
+        return categories === CLASS_CATEGORIES[primitive.kind] ? '' : categories
     }
 
     /**

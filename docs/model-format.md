@@ -179,6 +179,18 @@ alone is the size of a font. The board drawing gives letters exactly that size.
 make it part of the artwork on that layer, all other notes stay notes. Hidden
 texts are kept in the rows and left out of the drawing.
 
+These fields tell which [category of objects](api.md#pcb-interaction) a row belongs
+to when its type alone does not. Any PCB row can state the first two:
+
+- `source_layer` on notes and on drawings for the fabrication. Names of the
+  silkscreen, the solder mask, the solder paste, and the courtyards count, such
+  as `F.Mask` or `Bottom Overlay`.
+- `source_type` on copper: `pad`, `track`, `via`, or `zone`. A pad with an
+  unusual shape can be a `pcb_copper_pour`, and the ring of a via a `pcb_smtpad`.
+  On other drawings `zone` marks an area that the source file fills by itself.
+- `pcb_copper_pour_id` on a `pcb_trace` that is the edge of an area. It names the
+  `pcb_copper_pour`, and the line goes with it.
+
 ## Assets and diagnostics
 
 Assets have exact `id`, `kind`, `name`, `mediaType`, `byteLength`, `data`, and

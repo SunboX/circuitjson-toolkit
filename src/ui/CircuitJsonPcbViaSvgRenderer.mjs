@@ -1,3 +1,4 @@
+import { PcbObjectCategories } from '../core/PcbObjectCategories.mjs'
 import { SafeXmlText } from './SafeXmlText.mjs'
 
 /**
@@ -5,20 +6,24 @@ import { SafeXmlText } from './SafeXmlText.mjs'
  */
 export class CircuitJsonPcbViaSvgRenderer {
     /**
-     * Renders one via-like primitive.
+     * Renders one via-like primitive. The hole belongs to a category of board
+     * objects of its own, so it names this one itself.
      * @param {object} primitive Via-like primitive.
      * @param {string} attributes Data attributes for the primitive group.
      * @returns {string}
      */
     static render(primitive, attributes = '') {
         const groupAttributes = attributes ? ' ' + attributes : ''
+        const categories = PcbObjectCategories.ofDrilled(primitive)
         return (
             '<g class="pcb-via-group"' +
             groupAttributes +
+            CircuitJsonPcbViaSvgRenderer.#objects(categories.group) +
             '>' +
             CircuitJsonPcbViaSvgRenderer.#shape(
                 primitive,
                 'pcb-via',
+                categories.ring,
                 primitive.shape || 'circle',
                 primitive.width || primitive.diameter,
                 primitive.height || primitive.diameter
@@ -26,6 +31,7 @@ export class CircuitJsonPcbViaSvgRenderer {
             CircuitJsonPcbViaSvgRenderer.#shape(
                 CircuitJsonPcbViaSvgRenderer.#hole(primitive),
                 'pcb-via__hole',
+                categories.hole,
                 primitive.holeShape || 'circle',
                 primitive.holeWidth || primitive.holeDiameter,
                 primitive.holeHeight || primitive.holeDiameter
@@ -52,13 +58,15 @@ export class CircuitJsonPcbViaSvgRenderer {
      * Renders one centered SVG shape.
      * @param {object} primitive Via-like primitive.
      * @param {string} baseClass Base CSS class.
+     * @param {string[]} categories Categories of board objects.
      * @param {string} shape Shape name.
      * @param {number} width Shape width.
      * @param {number} height Shape height.
      * @returns {string}
      */
-    static #shape(primitive, baseClass, shape, width, height) {
+    static #shape(primitive, baseClass, categories, shape, width, height) {
         const normalizedShape = String(shape || 'circle').toLowerCase()
+        const objects = CircuitJsonPcbViaSvgRenderer.#objects(categories)
         const className =
             baseClass +
             ' ' +
@@ -76,7 +84,9 @@ export class CircuitJsonPcbViaSvgRenderer {
                 CircuitJsonPcbViaSvgRenderer.#formatNumber(primitive.y) +
                 '" r="' +
                 CircuitJsonPcbViaSvgRenderer.#formatNumber(width / 2) +
-                '"></circle>'
+                '"' +
+                objects +
+                '></circle>'
             )
         }
 
@@ -94,7 +104,9 @@ export class CircuitJsonPcbViaSvgRenderer {
                         primitive.points
                     )
                 ) +
-                '"></polygon>'
+                '"' +
+                objects +
+                '></polygon>'
             )
         }
 
@@ -123,8 +135,20 @@ export class CircuitJsonPcbViaSvgRenderer {
             ) +
             '"' +
             CircuitJsonPcbViaSvgRenderer.#rotationAttribute(primitive) +
+            objects +
             '></rect>'
         )
+    }
+
+    /**
+     * Builds the attribute that names categories of board objects.
+     * @param {string[]} categories Categories of an element.
+     * @returns {string} Attribute with a space in front, or nothing.
+     */
+    static #objects(categories) {
+        return categories.length
+            ? ' data-pcb-objects="' + categories.join(' ') + '"'
+            : ''
     }
 
     /**

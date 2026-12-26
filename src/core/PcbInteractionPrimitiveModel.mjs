@@ -4,6 +4,7 @@ import { CircuitJsonDocumentContext } from './context/CircuitJsonDocumentContext
 import { CircuitJsonRowAxis } from './context/CircuitJsonRowAxis.mjs'
 import { PcbPrimitivePreparation } from './context/PcbPrimitivePreparation.mjs'
 import { PcbInteractionBounds } from './interaction/PcbInteractionBounds.mjs'
+import { PcbObjectCategories } from './PcbObjectCategories.mjs'
 
 /**
  * Builds renderer-neutral PCB primitives for element-array board documents.
@@ -307,23 +308,10 @@ export class PcbInteractionPrimitiveModel {
             return false
         }
 
-        if (
-            options.hiddenObjects.has(
-                PcbInteractionPrimitiveModel.#componentSideObjectKey(primitive)
-            )
-        ) {
-            return false
-        }
-        if (
-            options.hiddenObjects.has(
-                PcbInteractionPrimitiveModel.#objectKey(primitive)
-            )
-        ) {
-            return false
-        }
-
         const side = options.side
-        return !side || !primitive.side || primitive.side === side
+        if (side && primitive.side && primitive.side !== side) return false
+
+        return !PcbObjectCategories.isHidden(primitive, options.hiddenObjects)
     }
 
     /**
@@ -351,48 +339,6 @@ export class PcbInteractionPrimitiveModel {
                     .filter(Boolean)
             )
         }
-    }
-
-    /**
-     * Resolves component-side object keys for component-backed primitives.
-     * @param {object} primitive Primitive row.
-     * @returns {string}
-     */
-    static #componentSideObjectKey(primitive) {
-        if (!primitive.componentKey && !primitive.componentId) return ''
-        if (primitive.side === 'top') return 'components-top'
-        if (primitive.side === 'bottom') return 'components-bottom'
-        return ''
-    }
-
-    /**
-     * Resolves the sidebar object key for a primitive.
-     * @param {object} primitive Primitive row.
-     * @returns {string}
-     */
-    static #objectKey(primitive) {
-        return (
-            {
-                board: 'page',
-                cutout: 'page',
-                pad: 'pads',
-                track: 'tracks',
-                via: 'vias',
-                zone: 'zones',
-                'copper-text': 'footprint-text',
-                copper_text: 'footprint-text',
-                silkscreen: 'silkscreen',
-                silkscreen_text: 'silkscreen',
-                silkscreen_line: 'silkscreen',
-                fabrication: 'fabrication',
-                note: 'fabrication',
-                dimension: 'fabrication',
-                courtyard: 'courtyards',
-                'solder-mask': 'solder-mask',
-                'solder-paste': 'solder-paste',
-                ratsnest: 'rats-nest'
-            }[primitive.kind] || primitive.kind
-        )
     }
 
     /**

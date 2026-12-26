@@ -1,5 +1,6 @@
 import { PcbInteractionPrimitiveModel } from './PcbInteractionPrimitiveModel.mjs'
 import { PcbCandidateSelectionModel } from './PcbCandidateSelectionModel.mjs'
+import { PcbObjectCategories } from './PcbObjectCategories.mjs'
 
 /**
  * Resolves PCB primitives contained by a measured board-space rectangle.
@@ -122,7 +123,7 @@ export class PcbBoundsSelectionModel {
     /**
      * Returns true when a primitive should participate in area selection.
      * @param {object} primitive Primitive row.
-     * @param {{ side?: string, hiddenLayers?: string[], hiddenObjects?: string[] }} options Selection options.
+     * @param {{ side: string, hiddenLayers: Set<string>, hiddenObjects: Set<string> }} options Prepared visibility.
      * @returns {boolean}
      */
     static #isVisible(primitive, options) {
@@ -136,9 +137,7 @@ export class PcbBoundsSelectionModel {
             return false
         }
 
-        return !options.hiddenObjects.has(
-            PcbBoundsSelectionModel.#objectKey(primitive)
-        )
+        return !PcbObjectCategories.isHidden(primitive, options.hiddenObjects)
     }
 
     /**
@@ -236,29 +235,6 @@ export class PcbBoundsSelectionModel {
         return [
             ...new Set(values.map(String).map((value) => value.trim()))
         ].filter(Boolean)
-    }
-
-    /**
-     * Resolves the sidebar object key for a primitive.
-     * @param {object} primitive Primitive row.
-     * @returns {string}
-     */
-    static #objectKey(primitive) {
-        return (
-            {
-                board: 'page',
-                cutout: 'page',
-                pad: 'pads',
-                track: 'tracks',
-                via: 'vias',
-                zone: 'zones',
-                'copper-text': 'footprint-text',
-                copper_text: 'footprint-text',
-                silkscreen: 'footprint-text',
-                silkscreen_text: 'footprint-text',
-                fabrication: 'footprint-text'
-            }[primitive?.kind] || String(primitive?.kind || '')
-        )
     }
 
     /**
