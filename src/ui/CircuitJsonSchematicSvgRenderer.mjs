@@ -478,7 +478,8 @@ export class CircuitJsonSchematicSvgRenderer {
     }
 
     /**
-     * Renders one schematic rectangle.
+     * Renders one schematic rectangle. Round corners reach at most to the middle
+     * of the shorter side; SVG alone would limit both directions separately.
      * @param {object} element Rectangle element.
      * @param {Record<string, any>} scale Drawing scale.
      * @returns {string}
@@ -487,6 +488,11 @@ export class CircuitJsonSchematicSvgRenderer {
         const center = CircuitJsonSchematicSvgRenderer.#center(element)
         const size = CircuitJsonUnits.optionalSize(element.size || element)
         if (!center || !size) return ''
+        const radius = Math.min(
+            CircuitJsonUnits.optionalLength(element.corner_radius) || 0,
+            size.width / 2,
+            size.height / 2
+        )
         return (
             '<rect class="schematic-shape schematic-shape--rect" x="' +
             CircuitJsonSchematicSvgRenderer.#formatNumber(
@@ -500,6 +506,10 @@ export class CircuitJsonSchematicSvgRenderer {
             CircuitJsonSchematicSvgRenderer.#formatNumber(size.width) +
             '" height="' +
             CircuitJsonSchematicSvgRenderer.#formatNumber(size.height) +
+            (radius > 0
+                ? '" rx="' +
+                  CircuitJsonSchematicSvgRenderer.#formatNumber(radius)
+                : '') +
             '"' +
             CircuitJsonSchematicSvgPrimitiveAttributes.attributes(element, {
                 scale

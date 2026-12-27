@@ -225,6 +225,11 @@ Hierarchical child boxes use `schematic_sheet_symbol` with
 `schematic_port` rows reference `schematic_sheet_symbol_id`.
 `schematic_sheet` remains reserved for actual selectable document pages.
 
+Since 1.4.34 a `schematic_rect` may state round corners as `corner_radius`, the
+name that CircuitJSON has for rectangles of a board. The radius counts at most
+as half of the shorter side. Readers that do not know the field draw sharp
+corners.
+
 `name` carries no position, so renderers generate one name label in the center
 of the box. The optional boolean `show_label` controls that generated label,
 with the same meaning it has on `schematic_component`:

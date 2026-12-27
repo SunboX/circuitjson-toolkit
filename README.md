@@ -156,6 +156,9 @@ Version 1.4.32 tells how far a project is loaded, also while a single large file
 Version 1.4.33 lets clicks, area selection, and the board drawing agree on what a pad, a text, or a
 drawing on the silkscreen is. See the [1.4.33 release notes](docs/release-notes-v1.4.33.md).
 
+Version 1.4.34 draws schematic rectangles with round corners. See the
+[1.4.34 release notes](docs/release-notes-v1.4.34.md).
+
 Version 1.4.17 opens files of every `circuit-json` version from `0.0.446` to `0.0.575`,
 such as boards with texts that belong to no part. See the
 [1.4.17 release notes](docs/release-notes-v1.4.17.md).
