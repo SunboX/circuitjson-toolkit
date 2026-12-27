@@ -55,10 +55,13 @@ test('proven standard metadata graphs avoid exception-based binary probing', () 
         {
             cwd: PROJECT_ROOT,
             encoding: 'utf8',
-            timeout: 10_000
+            // Only ends a probe that hangs: beside other test runs, starting and
+            // ending Node.js alone can take more than ten seconds.
+            timeout: 60_000
         }
     )
 
+    assert.ifError(result.error)
     assert.equal(result.status, 0, result.stderr)
     assert.equal(
         Number(result.stdout.trim()),

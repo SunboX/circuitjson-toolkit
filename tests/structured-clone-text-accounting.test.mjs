@@ -59,9 +59,12 @@ test('short structured-clone text accounting does not allocate encoded buffers',
         {
             cwd: PROJECT_ROOT,
             encoding: 'utf8',
-            timeout: 10_000
+            // Only ends a probe that hangs: beside other test runs, starting and
+            // ending Node.js alone can take more than ten seconds.
+            timeout: 60_000
         }
     )
+    assert.ifError(result.error)
     assert.equal(result.status, 0, result.stderr)
     assert.deepEqual(JSON.parse(result.stdout), { allocations: 0, bytes: 24 })
 })
