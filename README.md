@@ -6,6 +6,8 @@ SPDX-License-Identifier: CC-BY-SA-4.0
 
 # CircuitJSON Toolkit
 
+[![AI-assisted PRs welcome](https://img.shields.io/badge/AI--assisted_PRs-welcome-brightgreen)](https://github.com/SunboX/circuitjson-toolkit/blob/main/AI_POLICY.md)
+
 CircuitJSON Toolkit is the dependency-free common runtime for the ECAD toolkit
 family. It provides the same parser, project, rendering, interaction, query,
 manufacturing, simulation, 3D scene, self-adjusting computation, capability,
